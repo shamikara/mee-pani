@@ -6,8 +6,10 @@
  * honeycomb, bee, honey dipper. The jar and honey are built in code.
  */
 import * as THREE from "three";
-import { stump, setForest } from "./forest";
-import { fit, glowSprite, loadModel, playAll, popIn } from "../three/loadModel";
+import { BeeFlight, playHover } from "./bee";
+import { setForest, stump } from "./forest";
+import { Drizzle, dipperCoat, honeyMaterial } from "./honey";
+import { fit, glowSprite, loadModel, popIn } from "../three/loadModel";
 import { buildJar, JAR } from "./jar";
 
 /** Where each chapter happens along the x axis. */
@@ -121,34 +123,44 @@ export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; s
   jar.lid.rotation.set(0.1, 0.4, 1.2);
   jarStation.add(jar.group);
   jarStation.add(stump(2.6));
-  const honeyMat = new THREE.MeshPhysicalMaterial({ color: 0xb8610a, roughness: 0.08, clearcoat: 1 });
-  const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 1, 16, 1, true), honeyMat);
-  jarStation.add(stream);
+  const threadMat = honeyMaterial("#b8610a", { thin: true });
+  const coatMat = honeyMaterial("#b8610a", { thin: true });
+  coatMat.transparent = true;
+  coatMat.opacity = 0.82;
+  const drizzle = new Drizzle(threadMat, 1, honeyMaterial("#b8610a"));
+  jarStation.add(drizzle.group);
   const dipper = new THREE.Group();
-  dipper.position.set(0.15, JAR.H + 0.7, 0);
+  dipper.position.set(0.15, JAR.H + 0.45, 0);
   dipper.rotation.z = -0.4;
   jarStation.add(dipper);
   loadModel("honey-dipper").then((m) => {
     const d = fit(m.scene, 1.9);
+    d.rotation.x = Math.PI; // the model is built head-up
     d.position.y = 0.95;
     dipper.add(popIn(d, 900));
     render();
   });
+  dipper.add(dipperCoat(coatMat, 0.165, 0.54));
 
   /* ---------- the bee ---------- */
   const bee = new THREE.Group();
   scene.add(bee);
   let beeMixer: THREE.AnimationMixer | null = null;
-  const helpers: { g: THREE.Group; mixer: THREE.AnimationMixer; seed: number }[] = [];
+  const helpers: { g: THREE.Group; mixer: THREE.AnimationMixer; seed: number; flight: BeeFlight }[] = [];
+  const beeFlight = new BeeFlight(bee, { maxSpeed: 9, agility: 5, seed: 1 });
+  const pathPoint = new THREE.Vector3();
+  const helperTarget = new THREE.Vector3();
   loadModel("bee").then((m) => {
     bee.add(popIn(fit(m.scene, 0.7), 700));
-    beeMixer = playAll(m.scene, m.animations, 1.4);
+    beeMixer = playHover(m.scene, m.animations, 1);
     // A few house bees buzzing around the hive and the comb.
     for (let i = 0; i < 5; i++) {
       loadModel("bee").then((h) => {
         const g = fit(h.scene, 0.45);
-        scene.add(g);
-        helpers.push({ g, mixer: playAll(h.scene, h.animations, 1.2 + i * 0.1), seed: i * 1.7 });
+        const wrap = new THREE.Group();
+        wrap.add(g);
+        scene.add(wrap);
+        helpers.push({ g: wrap, mixer: playHover(h.scene, h.animations, 0.9 + i * 0.07, i * 0.7), seed: i * 1.7, flight: new BeeFlight(wrap, { maxSpeed: 1.8, agility: 2, seed: i * 5 }) });
       });
     }
     render();
@@ -199,16 +211,18 @@ export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; s
     scene.backgroundRotation.y = turn;
     scene.environmentRotation.y = turn;
 
-    // Bee follows the path, lagging a little behind the camera.
+    // Bee follows the path (steered, so she eases and banks instead of snapping).
     const bp = Math.min(1, Math.max(0, p * 1.02));
-    path.getPointAt(bp, bee.position);
-    bee.position.y += Math.sin(t * 7) * 0.03;
+    path.getPointAt(bp, pathPoint);
+    let faceAt: THREE.Vector3 | undefined;
     if (p < 0.12) {
-      // Chapter 1: settle on the flower and sip.
-      bee.position.lerp(new THREE.Vector3(STATION[0] + 0.25, 0.75 + Math.sin(t * 3) * 0.04, 0.55), 1 - p / 0.12);
+      // Chapter 1: hover at the flower and sip.
+      pathPoint.lerp(new THREE.Vector3(STATION[0] + 0.25, 0.8, 0.55), 1 - p / 0.12);
+      faceAt = new THREE.Vector3(STATION[0], 0.4, 0);
     }
-    const dir = bee.position.clone().sub(prevBee);
-    if (dir.lengthSq() > 1e-6) bee.lookAt(bee.position.clone().add(dir));
+    if (reduce || dt >= 1) {
+      bee.position.copy(pathPoint);
+    } else beeFlight.step(pathPoint, dt, t, faceAt);
     prevBee.copy(bee.position);
     beeMixer?.update(dt);
 
@@ -231,20 +245,18 @@ export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; s
     jar.setLevel(fillK);
     const level = Hh * fillK;
     dipper.updateMatrixWorld();
-    tip.set(0, 0.05, 0).applyMatrix4(dipper.matrixWorld);
+    tip.set(0, -0.11, 0).applyMatrix4(dipper.matrixWorld);
     jarStation.worldToLocal(tip);
-    const top = level + 0.01;
-    stream.visible = p > 0.78;
-    stream.scale.set(1, Math.max(0.01, tip.y - top), 1);
-    stream.position.set(tip.x, top + (tip.y - top) / 2, tip.z);
+    drizzle.update(tip, level + 0.01, t, smooth(0.76, 0.82, p));
 
     // House bees circle the hive and the comb.
     helpers.forEach((h, n) => {
       h.mixer.update(dt);
       const home = n < 3 ? hive.position : combStation.position;
-      const a = t * (0.8 + n * 0.15) + h.seed;
-      h.g.position.set(home.x + Math.cos(a) * 1.8, home.y + 0.3 + Math.sin(a * 1.7) * 0.6, home.z + 1 + Math.sin(a) * 1.1);
-      h.g.rotation.y = -a;
+      const a = t * (0.35 + n * 0.06) + h.seed;
+      helperTarget.set(home.x + Math.cos(a) * 1.7, home.y + 0.3 + Math.sin(a * 1.3) * 0.5, home.z + 1 + Math.sin(a) * 1.0);
+      if (dt >= 1) h.g.position.copy(helperTarget);
+      else h.flight.step(helperTarget, dt, t);
     });
 
     // Only draw the stations near the camera, so the last one never peeks in.
