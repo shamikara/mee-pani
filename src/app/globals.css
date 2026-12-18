@@ -191,7 +191,11 @@ p {
   z-index: 40;
   transition:
     background 0.4s var(--ease),
-    box-shadow 0.4s var(--ease);
+    box-shadow 0.4s var(--ease),
+    transform 0.45s var(--ease);
+}
+.nav.hide {
+  transform: translateY(-100%);
 }
 .nav.solid {
   background: rgba(247, 241, 230, 0.86);

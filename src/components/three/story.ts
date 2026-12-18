@@ -7,7 +7,7 @@
  */
 import * as THREE from "three";
 import { BeeFlight, playHover } from "./bee";
-import { setForest, stump } from "./forest";
+import { setForest, stump, sunDirection } from "./forest";
 import { Drizzle, dipperCoat, honeyMaterial } from "./honey";
 import { fit, glowSprite, loadModel, popIn } from "../three/loadModel";
 import { buildJar, JAR } from "./jar";
@@ -31,7 +31,8 @@ export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; s
   scene.add(new THREE.HemisphereLight(0xfff2d6, 0x3a5a2a, 0.6));
   const sun = new THREE.DirectionalLight(0xffe7b8, 2.2);
   sun.position.set(4, 8, 6);
-  scene.add(sun);
+  sun.target = new THREE.Object3D();
+  scene.add(sun, sun.target);
 
   const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
 
@@ -121,12 +122,14 @@ export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; s
   const jar = buildJar({ ...fonts, product: "Wild Forest Honey", weight: "500 g", rich: window.innerWidth > 900, honey: "#b8610a" });
   jar.lid.position.set(1.35, 0.5, 0.4);
   jar.lid.rotation.set(0.1, 0.4, 1.2);
+  jar.lidShade.position.set(1.15, 0.004, 0.35);
+  jar.lidShade.scale.set(0.8, 1, 0.55);
+  jarStation.add(jar.lidShade);
   jarStation.add(jar.group);
   jarStation.add(stump(2.6));
-  const threadMat = honeyMaterial("#b8610a", { thin: true });
-  const coatMat = honeyMaterial("#b8610a", { thin: true });
-  coatMat.transparent = true;
-  coatMat.opacity = 0.82;
+  // Thread and coat share one translucent honey so they match.
+  const threadMat = honeyMaterial("#b8610a", { thin: true, opacity: 0.88 });
+  const coatMat = threadMat;
   const drizzle = new Drizzle(threadMat, 1, honeyMaterial("#b8610a"));
   jarStation.add(drizzle.group);
   const dipper = new THREE.Group();
@@ -210,6 +213,8 @@ export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; s
     const turn = 0.6 + (cam.position.x / STATION[3]) * 1.6;
     scene.backgroundRotation.y = turn;
     scene.environmentRotation.y = turn;
+    sun.target.position.set(cam.position.x, 0, 0);
+    sun.position.copy(sunDirection(turn)).multiplyScalar(10).add(sun.target.position);
 
     // Bee follows the path (steered, so she eases and banks instead of snapping).
     const bp = Math.min(1, Math.max(0, p * 1.02));

@@ -6,10 +6,11 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { fallenLeaves, setForest, stump } from "./forest";
+import { canopy, contactShadow, fallenLeaves, setForest, stump, sunDirection } from "./forest";
 import { BeeFlight, playHover } from "./bee";
 import { Drizzle, dipperCoat, honeyMaterial } from "./honey";
 import { fit, loadModel, popIn } from "./loadModel";
+import { ageLabel, glassWear, honeyInclusions, rippleTop } from "./wear";
 
 export const JAR = { R: 0.95, H: 2.05 };
 
@@ -84,6 +85,7 @@ export function labelTexture(serif: string, sans: string, product: string, weigh
   for (const x of [W * 0.14, W * 0.86]) {
     ["Strained once.", "Never heated.", "Jarred by hand", "in Sri Lanka."].forEach((l, i) => c.fillText(l, x, 232 + i * 40));
   }
+  ageLabel(c, W, H, product.length);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -131,6 +133,7 @@ function honeyGradient() {
 export type Jar = {
   group: THREE.Group;
   lid: THREE.Group;
+  lidShade: THREE.Mesh;
   setHoney: (hex: string) => void;
   setLevel: (k: number) => void;
   setLabel: (product: string, weight: string) => void;
@@ -163,12 +166,16 @@ export function buildJar(opts: { serif: string; sans: string; product: string; w
   for (const [r, y] of pts) outer.push(new THREE.Vector2(r, y));
   // Clear glass drawn as a thin reflective shell (transmission turns milky over a
   // transparent canvas, so the "see-through" comes from low opacity + env reflections).
+  // Smudges, fingerprints and a little dust make the glass read as handled glass.
+  const wear = glassWear();
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: 0.02,
+    roughness: 1,
+    roughnessMap: wear.roughnessMap,
+    alphaMap: wear.alphaMap,
     metalness: 0,
     transparent: true,
-    opacity: opts.rich ? 0.13 : 0.15,
+    opacity: opts.rich ? 0.2 : 0.22,
     clearcoat: 1,
     clearcoatRoughness: 0.02,
     specularIntensity: 1,
@@ -196,16 +203,22 @@ export function buildJar(opts: { serif: string; sans: string; product: string; w
       new THREE.Vector2(R * 0.6, top - 0.006),
       new THREE.Vector2(0, top - 0.008),
     ];
-    return new THREE.LatheGeometry(prof, 96);
+    return rippleTop(new THREE.LatheGeometry(prof, 96), top);
   };
   const honey = new THREE.Mesh(honeyGeo(level), honeyMat);
   group.add(honey);
+  // Air bubbles against the glass and specks of wax on top: it's raw honey.
+  const bits = honeyInclusions(R);
+  bits.place(H * 0.8 * level);
+  group.add(bits.group);
 
   // Label, slightly proud of the glass.
   let labelTex = labelTexture(opts.serif, opts.sans, opts.product, opts.weight);
   const labelMat = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.85, side: THREE.FrontSide });
   const label = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.004, R * 1.004, H * 0.41, 128, 1, true, -Math.PI * 0.5, Math.PI), labelMat);
   label.position.y = H * 0.37;
+  // Applied by hand: a touch crooked.
+  label.rotation.set(0, 0.05, 0.012);
   group.add(label);
 
   // Brushed gold lid with a knurled edge.
@@ -222,7 +235,7 @@ export function buildJar(opts: { serif: string; sans: string; product: string; w
   const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 0.84, 0.02, 12, 128), lidTopMat);
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 0.26;
-  const inner = new THREE.Mesh(new THREE.CircleGeometry(R * 0.84, 64), new THREE.MeshStandardMaterial({ color: 0xe8e2d2, roughness: 0.6, side: THREE.DoubleSide }));
+  const inner = new THREE.Mesh(new THREE.CircleGeometry(R * 0.84, 64), new THREE.MeshStandardMaterial({ color: 0xcfc6b2, roughness: 0.75, side: THREE.DoubleSide }));
   inner.rotation.x = -Math.PI / 2;
   inner.position.y = 0.2;
   lid.add(side, top, rim, inner);
@@ -230,9 +243,18 @@ export function buildJar(opts: { serif: string; sans: string; product: string; w
   lid.position.y = H * 0.93;
   group.add(lid);
 
+  // Soft contact shadow so the jar sits on whatever it stands on.
+  const shade = contactShadow(R * 1.5, 0.55);
+  shade.position.y = 0.004;
+  group.add(shade);
+  // And one that travels with the lid.
+  const lidShade = contactShadow(R * 1.2, 0.4);
+  lidShade.name = "lidShade";
+
   return {
     group,
     lid,
+    lidShade,
     setHoney(hex) {
       honeyMat.color.set(hex);
       honeyMat.emissive.set(hex);
@@ -242,6 +264,7 @@ export function buildJar(opts: { serif: string; sans: string; product: string; w
       level = k;
       honey.geometry.dispose();
       honey.geometry = honeyGeo(k);
+      bits.place(H * 0.8 * k);
     },
     setLabel(product, weight) {
       labelTex.dispose();
@@ -266,20 +289,25 @@ export function studio(canvas: HTMLCanvasElement, opts: { exposure?: number; pre
   const pm = new THREE.PMREMGenerator(r);
   // Forest light and a soft, out-of-focus forest behind.
   const ready = setForest(r, scene, { turn: opts.turn, blur: opts.blur, light: 0.95, bg: 0.95 });
-  // Sun slanting through the canopy from behind-left: warm rim light and long soft shadows.
-  const key = new THREE.DirectionalLight(0xffe2b0, 2.4);
-  key.position.set(-5, 7, -2.5);
+  // Sun from where it really is in the forest photo, through a canopy of leaves.
+  const turn = opts.turn ?? 1.75;
+  const sun = sunDirection(turn);
+  const key = new THREE.DirectionalLight(0xffe2b0, 2.6);
+  key.position.copy(sun).multiplyScalar(12);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.radius = 4;
+  key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.02;
   const sc = key.shadow.camera;
-  sc.left = -4;
-  sc.right = 4;
-  sc.top = 4;
-  sc.bottom = -4;
+  sc.left = -5;
+  sc.right = 5;
+  sc.top = 5;
+  sc.bottom = -5;
+  sc.near = 1;
+  sc.far = 30;
   scene.add(key);
+  const leaves = canopy(sun);
+  scene.add(leaves.plane);
   // Soft fill from the camera side so the label reads.
   const fill = new THREE.DirectionalLight(0xfff4e0, 0.7);
   fill.position.set(3, 3, 8);
@@ -290,7 +318,7 @@ export function studio(canvas: HTMLCanvasElement, opts: { exposure?: number; pre
   const ground = stump(opts.stumpR ?? 2.7);
   scene.add(ground);
   if (opts.leaves) ground.add(fallenLeaves(opts.leaves, opts.stumpR ?? 2.7, JAR.R + 0.35, 7));
-  return { r, scene, pm, key, back, ready };
+  return { r, scene, pm, key, back, ready, leaves };
 }
 
 function sizeTo(canvas: HTMLCanvasElement, r: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) {
@@ -313,8 +341,10 @@ export function createProductView(canvas: HTMLCanvasElement, o: { serif: string;
   jar.group.position.y = 0;
   scene.add(jar.group);
   const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
-  cam.position.set(0, 1.6, 10);
-  const target = new THREE.Vector3(0, 1.0, 0);
+  // Shop photos are framed tighter than the live product view.
+  if (o.still) cam.position.set(0, 1.55, 8.9);
+  else cam.position.set(0, 1.6, 10);
+  const target = new THREE.Vector3(0, o.still ? 1.02 : 1.0, 0);
   cam.lookAt(target);
   const controls = o.still ? null : new OrbitControls(cam, canvas);
   if (controls) {
@@ -342,6 +372,9 @@ export function createProductView(canvas: HTMLCanvasElement, o: { serif: string;
   const loaded = ready.then(() => tick());
   return {
     jar,
+    scene,
+    camera: cam,
+    renderer: r,
     ready: loaded,
     render: tick,
     dispose() {
@@ -359,13 +392,16 @@ export function createProductView(canvas: HTMLCanvasElement, o: { serif: string;
 /** Lid off, honey drizzling from a dipper, a bee that follows the pointer, a piece of comb behind. */
 export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sans: string; reduce: boolean; preserve?: boolean }) {
   const rich = !!o.preserve || window.innerWidth > 900;
-  const { r, scene, pm, ready } = studio(canvas, { exposure: 1.05, preserve: o.preserve, stumpR: 3.3, leaves: 12, turn: 1.6, blur: 0.06 });
+  const { r, scene, pm, ready, leaves } = studio(canvas, { exposure: 1.05, preserve: o.preserve, stumpR: 3.3, leaves: 12, turn: 1.6, blur: 0.06 });
   if (o.preserve) r.setPixelRatio(2);
   const jar = buildJar({ serif: o.serif, sans: o.sans, product: "Wild Forest Honey", weight: "500 g", rich, honey: "#b8610a" });
   scene.add(jar.group);
   // Lid set down on the stump, leaning on its edge.
   jar.lid.position.set(-1.55, 0.62, 0.85);
   jar.lid.rotation.set(-0.2, 0.6, -1.25);
+  jar.lidShade.position.set(-1.3, 0.004, 0.75);
+  jar.lidShade.scale.set(0.8, 1, 0.55);
+  scene.add(jar.lidShade);
 
   // A fresh hibiscus picked on the way, lying behind the jar.
   const bloom = new THREE.Group();
@@ -394,10 +430,9 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
   dipper.position.set(0.12, JAR.H + 0.42, 0.05);
   dipper.rotation.z = -0.28;
   scene.add(dipper);
-  const threadMat = honeyMaterial("#b8610a", { thin: true });
-  const coatMat = honeyMaterial("#b8610a", { thin: true });
-  coatMat.transparent = true;
-  coatMat.opacity = 0.82;
+  // Thread and coat share one translucent honey so they match.
+  const threadMat = honeyMaterial("#b8610a", { thin: true, opacity: 0.88 });
+  const coatMat = threadMat;
   loadModel("honey-dipper").then((m) => {
     m.scene.traverse((x) => ((x as THREE.Mesh).isMesh ? (x.castShadow = true) : null));
     const d = fit(m.scene, 1.9);
@@ -478,9 +513,10 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
     cam.lookAt(look);
     camFace.copy(cam.position);
 
+    leaves.sway(t);
     // Dipper turns slowly, the way you'd hold it to keep the honey from running off.
     dipper.rotation.z = -0.28 + Math.sin(t * 0.6) * 0.03;
-    dipper.rotation.y = t * 0.6;
+    dipper.rotation.y = Math.sin(t * 0.45) * 0.9;
     dipper.updateMatrixWorld();
     tip.set(0, -0.2 * HEAD_L, 0).applyMatrix4(dipper.matrixWorld);
     drizzle.update(tip, JAR.H * 0.8 * 0.94 + 0.01, t);

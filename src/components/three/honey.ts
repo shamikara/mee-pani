@@ -10,7 +10,7 @@ import * as THREE from "three";
  * Shared honey look. `thin` is for threads and drips (glows more, since light passes through them).
  * The rim glow is kept off upward-facing surfaces, so the top of a jar of honey stays deep and glossy.
  */
-export function honeyMaterial(hex: THREE.ColorRepresentation, o: { thin?: boolean; map?: THREE.Texture } = {}) {
+export function honeyMaterial(hex: THREE.ColorRepresentation, o: { thin?: boolean; map?: THREE.Texture; opacity?: number } = {}) {
   const m = new THREE.MeshPhysicalMaterial({
     color: hex,
     map: o.map ?? null,
@@ -21,12 +21,14 @@ export function honeyMaterial(hex: THREE.ColorRepresentation, o: { thin?: boolea
     envMapIntensity: o.thin ? 0.55 : 0.35,
     emissive: hex,
     emissiveIntensity: 1,
+    transparent: (o.opacity ?? 1) < 1,
+    opacity: o.opacity ?? 1,
   });
   const thin = o.thin ? 1 : 0;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying float vUpness;")
-      .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvUpness = (modelMatrix * vec4(objectNormal, 0.0)).y;");
+      .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvUpness = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).y;");
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vUpness;")
       .replace(
@@ -38,7 +40,7 @@ export function honeyMaterial(hex: THREE.ColorRepresentation, o: { thin?: boolea
         float side = 1.0 - smoothstep(0.55, 0.9, max(vUpness, 0.0));
         float glow = mix(rim * side, 0.55 + rim * 0.45, ${thin.toFixed(1)});
         vec3 deep = totalEmissiveRadiance * ${thin ? "0.12" : "0.03"};
-        vec3 lit = min(totalEmissiveRadiance * 2.1 + vec3(0.16, 0.09, 0.0), vec3(1.0));
+        vec3 lit = min(totalEmissiveRadiance * ${thin ? "2.6" : "2.1"} + vec3(${thin ? "0.22, 0.13" : "0.16, 0.09"}, 0.0), vec3(1.0));
         totalEmissiveRadiance = mix(deep, lit, glow);
         diffuseColor.rgb *= mix(0.55, 1.0, glow);`,
       )

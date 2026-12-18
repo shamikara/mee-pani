@@ -11,14 +11,24 @@ export function Nav() {
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const [solid, setSolid] = useState(false);
+  const [hidden, setHidden] = useState(false);
   useEffect(() => {
-    const on = () => setSolid(window.scrollY > 40);
+    // Get out of the way while reading down; come back as soon as you scroll up.
+    let last = window.scrollY;
+    const on = () => {
+      const y = window.scrollY;
+      setSolid(y > 40);
+      if (Math.abs(y - last) > 6) {
+        setHidden(y > last && y > 160);
+        last = y;
+      }
+    };
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
   return (
-    <header className={`nav${solid ? " solid" : path === "/" ? " on-dark" : ""}`}>
+    <header className={`nav${solid ? " solid" : path === "/" ? " on-dark" : ""}${hidden && !menu ? " hide" : ""}`}>
       <div className="wrap nav-row">
         <Link href="/" className="logo" onClick={() => setMenu(false)}>
           Mee&nbsp;Pani
