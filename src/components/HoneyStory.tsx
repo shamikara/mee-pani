@@ -57,7 +57,7 @@ export function HoneyStory() {
   return (
     <section ref={section} className="story" id="story" style={{ "--story-bg": c.bg } as React.CSSProperties}>
       <div className="story-stage">
-        <canvas ref={canvas} className="story-canvas" role="img" aria-label="A bee sips nectar from a hibiscus, flies to a wild hive, the comb fills with honey and the honey pours into a Mee Pani jar." />
+        <canvas ref={canvas} className="story-canvas" role="img" aria-label="A bee flies over a cosmos garden and lands on a flower to sip nectar, flies to a wild hive, the comb fills with honey and the honey pours into a Mee Pani jar." />
         <div className="wrap story-copy">
           <p className="eyebrow">
             {step + 1} / {chapters.length} · {c.kicker}

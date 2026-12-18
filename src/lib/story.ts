@@ -25,3 +25,16 @@ export const chapters = [
     bg: "#ecc98a",
   },
 ] as const;
+
+/**
+ * The garden photograph that opens the story. `focus` is the centre of the flower the
+ * camera zooms into (fractions of the photo, 0,0 = top-left); `radius` is that flower's
+ * radius as a fraction of the photo's width. If the file is missing, chapter 1 falls
+ * back to the 3D frangipani branch.
+ */
+export const gardenPhoto = {
+  src: "/story/garden.jpg",
+  focus: [0.347, 0.641] as [number, number],
+  radius: 0.092,
+  credit: "Garden photo: Tracy Brower on Unsplash",
+};

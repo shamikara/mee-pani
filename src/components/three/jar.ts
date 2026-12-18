@@ -9,6 +9,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { canopy, contactShadow, fallenLeaves, setForest, stump, sunDirection } from "./forest";
 import { BeeFlight, playHover } from "./bee";
 import { Drizzle, dipperCoat, honeyMaterial } from "./honey";
+import { frangipani, frangipaniSprig } from "./flower";
 import { fit, loadModel, popIn } from "./loadModel";
 import { ageLabel, glassWear, honeyInclusions, rippleTop } from "./wear";
 
@@ -397,28 +398,27 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
   const jar = buildJar({ serif: o.serif, sans: o.sans, product: "Wild Forest Honey", weight: "500 g", rich, honey: "#b8610a" });
   scene.add(jar.group);
   // Lid set down on the stump, leaning on its edge.
-  jar.lid.position.set(-1.55, 0.62, 0.85);
-  jar.lid.rotation.set(-0.2, 0.6, -1.25);
-  jar.lidShade.position.set(-1.3, 0.004, 0.75);
+  jar.lid.position.set(-1.6, 0.62, -0.25);
+  jar.lid.rotation.set(1.25, 0.7, 0.05);
+  jar.lidShade.position.set(-1.45, 0.004, 0.05);
   jar.lidShade.scale.set(0.8, 1, 0.55);
   scene.add(jar.lidShade);
 
-  // A fresh hibiscus picked on the way, lying behind the jar.
-  const bloom = new THREE.Group();
-  bloom.position.set(1.75, 0, -0.7);
-  bloom.rotation.y = -0.6;
-  scene.add(bloom);
-  loadModel("hibiscus").then((m) => {
-    const stray: THREE.Object3D[] = [];
-    m.scene.traverse((x) => {
-      const mesh = x as THREE.Mesh;
-      const g = mesh.geometry;
-      if (g && (g.index ? g.index.count : g.attributes.position.count) < 100) stray.push(x);
-      else if (mesh.isMesh) mesh.castShadow = true;
-    });
-    stray.forEach((x) => x.removeFromParent());
-    bloom.add(popIn(fit(m.scene, 1.9, { floor: true })));
-  });
+  // Frangipani (araliya) from the temple tree, dropped on the stump.
+  const sprig = frangipaniSprig(1.1, 4);
+  sprig.position.set(1.55, 0, 0.95);
+  sprig.rotation.y = -0.35;
+  scene.add(sprig);
+  // Blooms tipped toward the camera so we see their faces, resting on their petals.
+  for (const [x, z, size, seed, ry] of [
+    [-0.45, 1.75, 0.95, 9, 0.4],
+    [1.95, 0.25, 0.85, 12, -0.6],
+  ]) {
+    const f = frangipani(size, seed);
+    f.position.set(x, 0.22 * size, z);
+    f.rotation.set(1.05, ry, 0);
+    scene.add(f);
+  }
 
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
   const look = new THREE.Vector3(0, 1.3, 0);
@@ -455,9 +455,9 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
       const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-      mat.color.set(0xe0a54e);
-      mat.emissive.set(0x7a3e00);
-      mat.emissiveIntensity = 0.3;
+      mat.color.set(0xf2b552);
+      mat.emissive.set(0x8a4500);
+      mat.emissiveIntensity = 0.45;
       mat.roughness = 0.4;
       mesh.material = mat;
     });
@@ -467,7 +467,7 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
   // The bee: hovers about, visits the flower and the comb, and comes to see your pointer.
   const bee = new THREE.Group();
   scene.add(bee);
-  bee.position.set(2.4, 2.4, 1.2);
+  bee.position.set(1.5, 2.55, 0.9);
   const flight = new BeeFlight(bee, { maxSpeed: 2.4, agility: 2.6, seed: 3 });
   let mixer: THREE.AnimationMixer | null = null;
   loadModel("bee").then((m) => {
@@ -477,7 +477,7 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
   });
   // Places she likes to visit when nobody is pointing: the flower, the comb, the honey.
   const visits = [
-    { at: new THREE.Vector3(1.85, 1.55, -0.25), face: new THREE.Vector3(1.75, 1.2, -0.7) },
+    { at: new THREE.Vector3(1.75, 0.8, 1.35), face: new THREE.Vector3(1.55, 0.15, 0.95) },
     { at: new THREE.Vector3(-0.9, 1.75, -0.3), face: new THREE.Vector3(-1.45, 1.2, -1.3) },
     { at: new THREE.Vector3(0.55, JAR.H + 0.55, 0.9), face: new THREE.Vector3(0, JAR.H * 0.75, 0) },
     { at: new THREE.Vector3(2.2, 2.6, 1.4), face: new THREE.Vector3(0, 2.2, 9) },
@@ -509,7 +509,7 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
     const dt = o.reduce ? 0 : Math.min(timer.getDelta(), 0.05);
     // Gentle camera breathing.
     const narrow = cam.aspect < 1.05;
-    cam.position.set(Math.sin(t * 0.15) * 0.4, (narrow ? 2.6 : 1.95) + Math.sin(t * 0.2) * 0.08, narrow ? 15 : 8.8);
+    cam.position.set(Math.sin(t * 0.15) * 0.35, (narrow ? 2.5 : 1.9) + Math.sin(t * 0.2) * 0.06, narrow ? 13.5 : 7.9);
     cam.lookAt(look);
     camFace.copy(cam.position);
 

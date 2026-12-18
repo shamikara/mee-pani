@@ -12,18 +12,64 @@ import * as THREE from "three";
 const HOVER_FROM = 46;
 const HOVER_TO = 50;
 
-/** A seamless hovering loop cut from the bee's clip, with the clip's own travel removed. */
-export function hoverClip(clips: THREE.AnimationClip[]) {
+/** A piece of the bee's clip, with the clip's own travel removed (we move the bee ourselves). */
+export function cutClip(clips: THREE.AnimationClip[], from: number, to: number, name: string) {
   const src = clips[0];
   if (!src) return null;
   const clip = src.clone();
-  clip.name = "hover";
+  clip.name = name;
   clip.tracks = clip.tracks
-    // The root and body joints carry the take-off/landing travel; we steer the bee ourselves.
-    .filter((t) => !(/(^|\/)(root_jnt|body_jnt)[^.]*\.position$/.test(t.name) || /^(root_jnt|body_jnt)[^.]*\.position$/.test(t.name)))
-    .map((t) => t.trim(HOVER_FROM, HOVER_TO).shift(-HOVER_FROM));
-  clip.duration = HOVER_TO - HOVER_FROM;
+    .filter((t) => !/^(root_jnt|body_jnt)[^.]*\.position$/.test(t.name))
+    .map((t) => t.trim(from, to).shift(-from));
+  clip.duration = to - from;
   return clip;
+}
+
+/** A seamless hovering loop cut from the bee's clip. */
+export function hoverClip(clips: THREE.AnimationClip[]) {
+  return cutClip(clips, HOVER_FROM, HOVER_TO, "hover");
+}
+
+export type BeeState = "hover" | "land" | "rest" | "takeoff";
+
+/**
+ * Hover, land, rest and take off, cut from the bee's own animation, cross-faded as
+ * the bee's state changes (land: legs out and wings slowing; rest: still on the
+ * flower; take-off: wings start and it lifts).
+ */
+export function beeActions(root: THREE.Object3D, clips: THREE.AnimationClip[]) {
+  const mixer = new THREE.AnimationMixer(root);
+  const make = (from: number, to: number, name: BeeState, loop: boolean) => {
+    const c = cutClip(clips, from, to, name);
+    if (!c) return null;
+    const a = mixer.clipAction(c);
+    a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+    a.clampWhenFinished = !loop;
+    return a;
+  };
+  const acts = {
+    hover: make(HOVER_FROM, HOVER_TO, "hover", true),
+    land: make(7, 9.5, "land", false),
+    rest: make(14, 17.5, "rest", true),
+    takeoff: make(19.4, 21.2, "takeoff", false),
+  };
+  let current: BeeState = "hover";
+  acts.hover?.play();
+  return {
+    mixer,
+    get state() {
+      return current;
+    },
+    set(next: BeeState) {
+      if (next === current) return;
+      const from = acts[current];
+      const to = acts[next];
+      if (!to) return;
+      to.reset().play();
+      if (from) to.crossFadeFrom(from, 0.35, false);
+      current = next;
+    },
+  };
 }
 
 /** Plays the hover loop on a bee model. */
