@@ -10,41 +10,41 @@ export default function Home() {
   return (
     <>
       <section className="hero">
-        <div className="hero-glow" aria-hidden />
-        <div className="wrap hero-grid">
-          <div className="hero-copy">
-            <p className="eyebrow">Wild honey · Sri Lanka <span className="eyebrow-tag">Concept</span></p>
-            <h1>
-              Honey the way
-              <br />
-              <em>the forest</em> makes it.
-            </h1>
-            <p className="lede">Raw honey from wild hives in Sri Lanka&apos;s forests. Strained once through cloth, never heated, and jarred by hand.</p>
-            <div className="hero-cta">
-              <Link className="btn" href="/shop">
-                Shop the honey
-              </Link>
-              <a className="link" href="#story">
-                Follow the bee ↓
-              </a>
-            </div>
-          </div>
-          <div className="hero-stage">
-            <Image className="hero-still" src="/stills/hero.webp" alt="" width={1200} height={1200} priority aria-hidden />
-            <HeroJar />
-          </div>
+        <div className="hero-stage">
+          <Image className="hero-still" src="/stills/hero.webp" alt="" fill sizes="100vw" priority aria-hidden />
+          <HeroJar />
         </div>
-        <ul className="wrap hero-facts" aria-label="What makes it different">
-          <li>
-            <b>0°</b> never heated
-          </li>
-          <li>
-            <b>1×</b> strained, through cloth
-          </li>
-          <li>
-            <b>100%</b> wild hives
-          </li>
-        </ul>
+        <div className="hero-shade" aria-hidden />
+        <div className="wrap hero-copy">
+          <p className="eyebrow">
+            Wild honey · Sri Lanka <span className="eyebrow-tag">Concept</span>
+          </p>
+          <h1>
+            Honey the way
+            <br />
+            <em>the forest</em> makes it.
+          </h1>
+          <p className="lede">Raw honey from wild hives in Sri Lanka&apos;s forests. Strained once through cloth, never heated, and jarred by hand.</p>
+          <div className="hero-cta">
+            <Link className="btn btn-light" href="/shop">
+              Shop the honey
+            </Link>
+            <a className="link" href="#story">
+              Follow the bee ↓
+            </a>
+          </div>
+          <ul className="hero-facts" aria-label="What makes it different">
+            <li>
+              <b>0°</b> never heated
+            </li>
+            <li>
+              <b>1×</b> strained, through cloth
+            </li>
+            <li>
+              <b>100%</b> wild hives
+            </li>
+          </ul>
+        </div>
       </section>
 
       <HoneyStory />

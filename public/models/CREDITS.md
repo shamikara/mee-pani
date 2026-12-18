@@ -11,3 +11,7 @@ All models from Sketchfab, compressed (meshopt + WebP) for the web.
 | hibiscus.glb | CC0 Hibiscus cv. Red | ffishAsia-and-floraZia | CC0 | https://sketchfab.com/3d-models/8992b6b94b094a069930104a32d5e9f5 |
 
 The jar, honey, lid and label are built in code (src/components/three/jar.ts).
+
+## Forest backdrop
+
+`public/env/forest.exr` is a Poly Haven forest HDRI (CC0), resized by pmndrs/assets (CC0). It lights the scenes and is the blurred forest behind them. The stump and leaves are drawn in code (src/components/three/forest.ts).

@@ -18,7 +18,7 @@ export function Nav() {
     return () => window.removeEventListener("scroll", on);
   }, []);
   return (
-    <header className={`nav${solid ? " solid" : ""}`}>
+    <header className={`nav${solid ? " solid" : path === "/" ? " on-dark" : ""}`}>
       <div className="wrap nav-row">
         <Link href="/" className="logo" onClick={() => setMenu(false)}>
           Mee&nbsp;Pani

@@ -46,7 +46,7 @@ export function Footer() {
         </p>
         <p>
           3D models from Sketchfab: bee by LasquetiSpice, honey dipper by grove4069, honeycomb by RISDNaturelab, wild hive by fujisan (CC BY 4.0);
-          hibiscus by ffishAsia-and-floraZia (CC0).
+          hibiscus by ffishAsia-and-floraZia (CC0). Forest light from Poly Haven (CC0).
         </p>
       </div>
     </footer>

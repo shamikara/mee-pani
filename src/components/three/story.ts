@@ -6,7 +6,7 @@
  * honeycomb, bee, honey dipper. The jar and honey are built in code.
  */
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { stump, setForest } from "./forest";
 import { fit, glowSprite, loadModel, playAll, popIn } from "../three/loadModel";
 import { buildJar, JAR } from "./jar";
 
@@ -18,16 +18,15 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; sans: string }, reduce: boolean) {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true });
   r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.toneMappingExposure = 1.1;
   const scene = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(r);
-  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.7;
-  scene.add(new THREE.HemisphereLight(0xfff2d6, 0x3a5a2a, 1.3));
+  const ready = setForest(r, scene, { blur: 0.09, bg: 0.85, light: 0.9, turn: 0.6 });
+  scene.add(new THREE.HemisphereLight(0xfff2d6, 0x3a5a2a, 0.6));
   const sun = new THREE.DirectionalLight(0xffe7b8, 2.2);
   sun.position.set(4, 8, 6);
   scene.add(sun);
@@ -121,6 +120,7 @@ export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; s
   jar.lid.position.set(1.35, 0.5, 0.4);
   jar.lid.rotation.set(0.1, 0.4, 1.2);
   jarStation.add(jar.group);
+  jarStation.add(stump(2.6));
   const honeyMat = new THREE.MeshPhysicalMaterial({ color: 0xb8610a, roughness: 0.08, clearcoat: 1 });
   const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.06, 1, 16, 1, true), honeyMat);
   jarStation.add(stream);
@@ -194,6 +194,10 @@ export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; s
     cam.position.lerp(camTarget, reduce ? 1 : Math.min(1, dt * 4));
     look.set(cam.position.x, narrow ? -0.9 : 0.6, 0);
     cam.lookAt(look);
+    // Walk through the forest: the trees behind turn slowly as the story moves on.
+    const turn = 0.6 + (cam.position.x / STATION[3]) * 1.6;
+    scene.backgroundRotation.y = turn;
+    scene.environmentRotation.y = turn;
 
     // Bee follows the path, lagging a little behind the camera.
     const bp = Math.min(1, Math.max(0, p * 1.02));
@@ -274,6 +278,7 @@ export function createStory(canvas: HTMLCanvasElement, fonts: { serif: string; s
   });
   io.observe(canvas);
   cam.position.set(STATION[0] - 1.6, 1.2, 10);
+  ready.then(() => render());
 
   return {
     setProgress(p: number) {

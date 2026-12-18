@@ -5,8 +5,8 @@
  * (lid on, turntable) and the stills rendered for the shop grid.
  */
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { fallenLeaves, stump, setForest } from "./forest";
 import { fit, loadModel, playAll, popIn } from "./loadModel";
 
 export const JAR = { R: 0.95, H: 2.05 };
@@ -273,39 +273,43 @@ export function buildJar(opts: { serif: string; sans: string; product: string; w
 
 /* ------------------------- studio scene ------------------------- */
 
-export function studio(canvas: HTMLCanvasElement, opts: { exposure?: number; shadows?: boolean; preserve?: boolean } = {}) {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: !!opts.preserve });
+export function studio(canvas: HTMLCanvasElement, opts: { exposure?: number; preserve?: boolean; turn?: number; blur?: number; stumpR?: number; leaves?: number } = {}) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: !!opts.preserve });
   r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.toneMappingExposure = opts.exposure ?? 1.05;
-  r.shadowMap.enabled = opts.shadows !== false;
-  r.shadowMap.type = THREE.PCFSoftShadowMap;
+  r.toneMappingExposure = opts.exposure ?? 1;
+  r.shadowMap.enabled = true;
+  r.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(r);
-  scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture;
-  // Soft window light from the left, warm bounce from below, a rim from behind.
-  scene.add(new THREE.HemisphereLight(0xfff6e8, 0xb58a4a, 0.55));
-  const key = new THREE.DirectionalLight(0xfff1dc, 2.6);
-  key.position.set(-4, 7, 5);
+  // Forest light and a soft, out-of-focus forest behind.
+  const ready = setForest(r, scene, { turn: opts.turn, blur: opts.blur, light: 0.95, bg: 0.95 });
+  // Sun slanting through the canopy from behind-left: warm rim light and long soft shadows.
+  const key = new THREE.DirectionalLight(0xffe2b0, 2.4);
+  key.position.set(-5, 7, -2.5);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  key.shadow.radius = 10;
+  key.shadow.radius = 4;
   key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
   const sc = key.shadow.camera;
   sc.left = -4;
   sc.right = 4;
   sc.top = 4;
   sc.bottom = -4;
   scene.add(key);
-  const back = new THREE.PointLight(0xffb347, 26, 10, 2);
-  back.position.set(1.8, 2.4, -2.6);
+  // Soft fill from the camera side so the label reads.
+  const fill = new THREE.DirectionalLight(0xfff4e0, 0.7);
+  fill.position.set(3, 3, 8);
+  scene.add(fill);
+  const back = new THREE.PointLight(0xffb347, 10, 8, 2);
+  back.position.set(1.5, 2.2, -2.4);
   scene.add(back);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.22 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  return { r, scene, pm, key, back, floor };
+  const ground = stump(opts.stumpR ?? 2.7);
+  scene.add(ground);
+  if (opts.leaves) ground.add(fallenLeaves(opts.leaves, opts.stumpR ?? 2.7, JAR.R + 0.35, 7));
+  return { r, scene, pm, key, back, ready };
 }
 
 function sizeTo(canvas: HTMLCanvasElement, r: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera) {
@@ -322,13 +326,13 @@ function sizeTo(canvas: HTMLCanvasElement, r: THREE.WebGLRenderer, cam: THREE.Pe
 /** A closed jar on a turntable; drag to turn. `still` renders one frame for screenshots. */
 export function createProductView(canvas: HTMLCanvasElement, o: { serif: string; sans: string; product: string; weight: string; honey: string; reduce: boolean; still?: boolean }) {
   const rich = o.still || window.innerWidth > 900;
-  const { r, scene, pm } = studio(canvas, { preserve: o.still });
+  const { r, scene, pm, ready } = studio(canvas, { preserve: o.still, stumpR: 2.5, leaves: 9, turn: 4.8 });
   if (o.still) r.setPixelRatio(2);
   const jar = buildJar({ ...o, rich });
   jar.group.position.y = 0;
   scene.add(jar.group);
   const cam = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
-  cam.position.set(0, 1.9, 8.6);
+  cam.position.set(0, 1.6, 10);
   const target = new THREE.Vector3(0, 1.0, 0);
   cam.lookAt(target);
   const controls = o.still ? null : new OrbitControls(cam, canvas);
@@ -354,8 +358,10 @@ export function createProductView(canvas: HTMLCanvasElement, o: { serif: string;
   sizeTo(canvas, r, cam);
   if (!o.still && !o.reduce) r.setAnimationLoop(tick);
   else tick();
+  const loaded = ready.then(() => tick());
   return {
     jar,
+    ready: loaded,
     render: tick,
     dispose() {
       r.setAnimationLoop(null);
@@ -372,16 +378,33 @@ export function createProductView(canvas: HTMLCanvasElement, o: { serif: string;
 /** Lid off, honey drizzling from a dipper, a bee that follows the pointer, a piece of comb behind. */
 export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sans: string; reduce: boolean; preserve?: boolean }) {
   const rich = !!o.preserve || window.innerWidth > 900;
-  const { r, scene, pm } = studio(canvas, { exposure: 1.1, preserve: o.preserve });
+  const { r, scene, pm, ready } = studio(canvas, { exposure: 1.05, preserve: o.preserve, stumpR: 3.3, leaves: 12, turn: 1.6, blur: 0.06 });
   if (o.preserve) r.setPixelRatio(2);
   const jar = buildJar({ serif: o.serif, sans: o.sans, product: "Wild Forest Honey", weight: "500 g", rich, honey: "#b8610a" });
   scene.add(jar.group);
-  // Lid resting against the jar.
-  jar.lid.position.set(1.45, 0.55, 0.55);
-  jar.lid.rotation.set(0.15, 0.3, 1.25);
+  // Lid set down on the stump, leaning on its edge.
+  jar.lid.position.set(-1.55, 0.62, 0.85);
+  jar.lid.rotation.set(-0.2, 0.6, -1.25);
 
-  const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
-  const look = new THREE.Vector3(0, 1.25, 0);
+  // A fresh hibiscus picked on the way, lying behind the jar.
+  const bloom = new THREE.Group();
+  bloom.position.set(1.75, 0, -0.7);
+  bloom.rotation.y = -0.6;
+  scene.add(bloom);
+  loadModel("hibiscus").then((m) => {
+    const stray: THREE.Object3D[] = [];
+    m.scene.traverse((x) => {
+      const mesh = x as THREE.Mesh;
+      const g = mesh.geometry;
+      if (g && (g.index ? g.index.count : g.attributes.position.count) < 100) stray.push(x);
+      else if (mesh.isMesh) mesh.castShadow = true;
+    });
+    stray.forEach((x) => x.removeFromParent());
+    bloom.add(popIn(fit(m.scene, 1.9, { floor: true })));
+  });
+
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
+  const look = new THREE.Vector3(0, 1.3, 0);
 
   // Honey dipper held above the jar, drizzling.
   const dipper = new THREE.Group();
@@ -410,7 +433,7 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
 
   // Wild comb leaning behind.
   const comb = new THREE.Group();
-  comb.position.set(-1.55, 0, -1.2);
+  comb.position.set(-1.45, 0, -1.3);
   comb.rotation.set(-0.12, 0.55, -0.08);
   scene.add(comb);
   loadModel("honeycomb").then((m) => {
@@ -465,7 +488,7 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
     const dt = Math.min(timer.getDelta(), 0.05);
     // Gentle camera breathing.
     const narrow = cam.aspect < 1.05;
-    cam.position.set(Math.sin(t * 0.15) * 0.4 + (narrow ? 0 : 0.2), 2.4 + Math.sin(t * 0.2) * 0.08, narrow ? 10.5 : 8.2);
+    cam.position.set(Math.sin(t * 0.15) * 0.4, (narrow ? 2.6 : 1.95) + Math.sin(t * 0.2) * 0.08, narrow ? 15 : 8.8);
     cam.lookAt(look);
 
     dipper.rotation.z = -0.32 + Math.sin(t * 0.7) * 0.04;
@@ -497,12 +520,21 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
     mixer?.update(o.reduce ? 0 : dt);
     r.render(scene, cam);
   };
-  const ro = new ResizeObserver(() => {
+  const fitHero = () => {
     sizeTo(canvas, r, cam);
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    // On wide screens the text sits left, so slide the picture right.
+    if (w / h > 1.05) cam.setViewOffset(w, h, -w * 0.27, h * 0.02, w, h);
+    else cam.setViewOffset(w, h, w * 0.04, h * 0.22, w, h);
+  };
+  const ro = new ResizeObserver(() => {
+    fitHero();
     frame();
   });
   ro.observe(canvas);
-  sizeTo(canvas, r, cam);
+  fitHero();
+  ready.then(() => frame());
   const io = new IntersectionObserver(([e]) => {
     if (o.reduce) return frame();
     r.setAnimationLoop(e.isIntersecting ? frame : null);
@@ -526,8 +558,8 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
 /* --------------------------- trio still --------------------------- */
 
 /** Three closed jars side by side, for the editorial stills. Renders once. */
-export function renderTrio(canvas: HTMLCanvasElement, fonts: { serif: string; sans: string }, items: { product: string; weight: string; honey: string }[]) {
-  const { r, scene, pm } = studio(canvas, { preserve: true });
+export async function renderTrio(canvas: HTMLCanvasElement, fonts: { serif: string; sans: string }, items: { product: string; weight: string; honey: string }[]) {
+  const { r, scene, pm, ready } = studio(canvas, { preserve: true, stumpR: 4.4, leaves: 14, turn: 5.6 });
   r.setPixelRatio(2);
   const xs = [-2.15, 0, 2.15];
   const zs = [-0.5, 0.35, -0.5];
@@ -539,9 +571,10 @@ export function renderTrio(canvas: HTMLCanvasElement, fonts: { serif: string; sa
     scene.add(jar.group);
   });
   const cam = new THREE.PerspectiveCamera(24, 1, 0.1, 60);
-  cam.position.set(0, 2.4, 10.2);
+  cam.position.set(0, 1.8, 10.2);
   sizeTo(canvas, r, cam);
   cam.lookAt(0, 1.05, 0);
+  await ready;
   r.render(scene, cam);
   return () => {
     pm.dispose();
