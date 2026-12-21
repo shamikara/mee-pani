@@ -7,7 +7,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { canopy, contactShadow, fallenLeaves, setForest, stump, sunDirection } from "./forest";
-import { BeeFlight, playHover } from "./bee";
 import { Drizzle, dipperCoat, honeyMaterial } from "./honey";
 import { frangipani, frangipaniSprig } from "./flower";
 import { fit, loadModel, popIn } from "./loadModel";
@@ -464,54 +463,15 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
     comb.add(popIn(fit(m.scene, 2, { floor: true })));
   });
 
-  // The bee: hovers about, visits the flower and the comb, and comes to see your pointer.
-  const bee = new THREE.Group();
-  scene.add(bee);
-  bee.position.set(1.5, 2.55, 0.9);
-  const flight = new BeeFlight(bee, { maxSpeed: 2.4, agility: 2.6, seed: 3 });
-  let mixer: THREE.AnimationMixer | null = null;
-  loadModel("bee").then((m) => {
-    m.scene.traverse((x) => ((x as THREE.Mesh).isMesh ? (x.castShadow = true) : null));
-    bee.add(popIn(fit(m.scene, 0.62)));
-    mixer = playHover(m.scene, m.animations, 1);
-  });
-  // Places she likes to visit when nobody is pointing: the flower, the comb, the honey.
-  const visits = [
-    { at: new THREE.Vector3(1.75, 0.8, 1.35), face: new THREE.Vector3(1.55, 0.15, 0.95) },
-    { at: new THREE.Vector3(-0.9, 1.75, -0.3), face: new THREE.Vector3(-1.45, 1.2, -1.3) },
-    { at: new THREE.Vector3(0.55, JAR.H + 0.55, 0.9), face: new THREE.Vector3(0, JAR.H * 0.75, 0) },
-    { at: new THREE.Vector3(2.2, 2.6, 1.4), face: new THREE.Vector3(0, 2.2, 9) },
-  ];
-
-  const pointer = new THREE.Vector3();
-  const target = new THREE.Vector3();
-  const camFace = new THREE.Vector3();
-  let pointerSeen = -10;
-  const ndc = new THREE.Vector2();
-  const ray = new THREE.Raycaster();
-  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -1.1);
-  // Listen on the window so the bee keeps following over the text too.
-  const onMove = (e: PointerEvent) => {
-    const b = canvas.getBoundingClientRect();
-    if (e.clientY < b.top || e.clientY > b.bottom) return;
-    ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
-    ray.setFromCamera(ndc, cam);
-    if (!ray.ray.intersectPlane(plane, pointer)) return;
-    pointerSeen = timer.getElapsed();
-  };
-  window.addEventListener("pointermove", onMove, { passive: true });
-
   const tip = new THREE.Vector3();
   const timer = new THREE.Timer();
   const frame = () => {
     timer.update();
     const t = o.reduce ? 1.5 : timer.getElapsed();
-    const dt = o.reduce ? 0 : Math.min(timer.getDelta(), 0.05);
     // Gentle camera breathing.
     const narrow = cam.aspect < 1.05;
     cam.position.set(Math.sin(t * 0.15) * 0.35, (narrow ? 2.5 : 1.9) + Math.sin(t * 0.2) * 0.06, narrow ? 13.5 : 7.9);
     cam.lookAt(look);
-    camFace.copy(cam.position);
 
     leaves.sway(t);
     // Dipper turns slowly, the way you'd hold it to keep the honey from running off.
@@ -521,34 +481,6 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
     tip.set(0, -0.2 * HEAD_L, 0).applyMatrix4(dipper.matrixWorld);
     drizzle.update(tip, JAR.H * 0.8 * 0.94 + 0.01, t);
 
-    // Bee: follow the pointer for a while after it moves, otherwise make the rounds.
-    const following = t - pointerSeen < 2.5;
-    let face: THREE.Vector3 | undefined;
-    if (following) {
-      // Hover just beside the pointer rather than on it, and stay out of the jar and the stump.
-      target.copy(pointer).add(new THREE.Vector3(0.28, 0.12, 0));
-      target.x = THREE.MathUtils.clamp(target.x, -3.2, 3.6);
-      target.y = THREE.MathUtils.clamp(target.y, 0.55, 3.6);
-      face = camFace;
-    } else {
-      const v = visits[Math.floor(t / 4.5) % visits.length];
-      target.copy(v.at);
-      face = v.face;
-    }
-    const rr = Math.hypot(target.x, target.z);
-    if (rr < 1.4 && target.y < JAR.H + 0.45) {
-      const k = 1.4 / Math.max(rr, 0.01);
-      target.x *= k;
-      target.z = rr < 0.05 ? 1.4 : target.z * k;
-    }
-    flight.step(target, dt, t, face);
-    // Never fly through the jar.
-    const br = Math.hypot(bee.position.x, bee.position.z);
-    if (br < 1.25 && bee.position.y < JAR.H + 0.35) {
-      bee.position.x *= 1.25 / Math.max(br, 0.01);
-      bee.position.z *= 1.25 / Math.max(br, 0.01);
-    }
-    mixer?.update(dt);
     r.render(scene, cam);
   };
   const fitHero = () => {
@@ -577,7 +509,6 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
       r.setAnimationLoop(null);
       io.disconnect();
       ro.disconnect();
-      window.removeEventListener("pointermove", onMove);
       timer.dispose();
       pm.dispose();
       r.dispose();

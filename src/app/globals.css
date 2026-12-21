@@ -1208,3 +1208,138 @@ p {
 .card-img {
   background: #3b4628;
 }
+
+/* ---------- the travelling bee ---------- */
+.bee-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 35;
+}
+.bee-spot {
+  position: absolute;
+  pointer-events: none;
+}
+.hero-spot {
+  left: 69%;
+  top: 27%;
+  width: 72px;
+  height: 72px;
+}
+@media (max-width: 900px) {
+  .hero-spot {
+    left: 66%;
+    top: 12%;
+    width: 54px;
+    height: 54px;
+  }
+}
+
+/* ---------- flowing story chapters ---------- */
+.story-flow {
+  position: relative;
+  background: #141b0e;
+}
+.chapter {
+  position: relative;
+  min-height: 112svh;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: #f6eedc;
+  isolation: isolate;
+}
+.chapter-media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* Each picture fades into the dark between chapters, so one dissolves into the next. */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+}
+.chapter-layer {
+  position: absolute;
+  inset: -8% 0;
+  will-change: transform;
+}
+.chapter-img {
+  object-fit: cover;
+}
+.chapter-img.mirror {
+  transform: scaleX(-1);
+}
+.chapter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(14, 20, 9, 0.72) 0%, rgba(14, 20, 9, 0.4) 32%, rgba(14, 20, 9, 0) 55%);
+}
+.chapter-copy {
+  position: relative;
+  z-index: 1;
+}
+.chapter-copy > * {
+  max-width: 27rem;
+}
+.chapter .eyebrow {
+  color: #e8c27a;
+}
+.chapter h2 {
+  font-size: clamp(2.3rem, 4.4vw, 4rem);
+}
+.chapter-text {
+  color: rgba(246, 238, 220, 0.88);
+  font-size: 1.12rem;
+}
+.chapter-cta {
+  margin-top: 1.2em;
+  background: #f6eedc;
+  border-color: #f6eedc;
+  color: var(--forest);
+}
+.chapter-cta:hover {
+  background: #f2c879;
+  border-color: #f2c879;
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  .chapter {
+    align-items: flex-end;
+    padding-bottom: 14svh;
+    min-height: 120svh;
+  }
+  .chapter-img[style*="--pos-narrow"] {
+    object-position: var(--pos-narrow) !important;
+  }
+  .chapter::before {
+    background: linear-gradient(180deg, rgba(14, 20, 9, 0) 38%, rgba(14, 20, 9, 0.78) 72%, rgba(14, 20, 9, 0.9) 100%);
+  }
+  .chapter h2 {
+    font-size: 2.1rem;
+  }
+  .chapter-text {
+    font-size: 1rem;
+  }
+}
+/* Seamless edges: the hero fades into the story, the story fades into the cream page. */
+.hero::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 20vh;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(20, 27, 14, 0), #141b0e);
+}
+.story-flow::after {
+  content: "";
+  display: block;
+  height: 22vh;
+  background: linear-gradient(180deg, #141b0e, var(--cream));
+}

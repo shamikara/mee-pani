@@ -38,3 +38,51 @@ export const gardenPhoto = {
   radius: 0.092,
   credit: "Garden photo: Tracy Brower on Unsplash",
 };
+
+/**
+ * The home page's flowing story: one full-screen picture per chapter, and where on
+ * each picture the travelling bee lands (fractions of the picture, before mirroring).
+ */
+export const sections = [
+  {
+    id: "flower",
+    src: "/story/garden.jpg",
+    alt: "Pink cosmos flowers in a sunny wild garden",
+    width: 2100,
+    height: 2800,
+    mirror: true,
+    position: [0.5, 0.62] as [number, number],
+    positionNarrow: [0.62, 0.55] as [number, number],
+    spot: { x: 0.347, y: 0.641, size: 0.046, pose: "top" as const, turn: 0.35 },
+  },
+  {
+    id: "hive",
+    src: "/sections/hive.webp",
+    alt: "A wild honeycomb hanging from a branch in a sunlit forest",
+    width: 1920,
+    height: 1080,
+    position: [0.5, 0.5] as [number, number],
+    positionNarrow: [0.67, 0.5] as [number, number],
+    spot: { x: 0.669, y: 0.578, size: 0.045, pose: "top" as const, turn: -0.4 },
+  },
+  {
+    id: "comb",
+    src: "/sections/comb.webp",
+    alt: "A slab of honeycomb glowing with honey, against the forest",
+    width: 1920,
+    height: 1080,
+    position: [0.5, 0.5] as [number, number],
+    positionNarrow: [0.67, 0.5] as [number, number],
+    spot: { x: 0.666, y: 0.461, size: 0.045, pose: "top" as const, turn: 0.6 },
+  },
+  {
+    id: "jar",
+    src: "/sections/jar.webp",
+    alt: "A jar of Mee Pani wild forest honey on a tree stump with frangipani",
+    width: 1920,
+    height: 1080,
+    position: [0.5, 0.5] as [number, number],
+    positionNarrow: [0.68, 0.5] as [number, number],
+    spot: { x: 0.675, y: 0.236, size: 0.05, pose: "side" as const, turn: 0.35 },
+  },
+];

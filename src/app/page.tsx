@@ -1,7 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { HeroJar } from "@/components/HeroJar";
-import { HoneyStory } from "@/components/HoneyStory";
+import { BeeLayer } from "@/components/BeeLayer";
+import { StorySection } from "@/components/StorySection";
+import { chapters, sections } from "@/lib/story";
 import { ProductCard } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
 import { products } from "@/lib/products";
@@ -14,6 +16,8 @@ export default function Home() {
           <Image className="hero-still" src="/stills/hero.webp" alt="" fill sizes="100vw" priority aria-hidden />
           <HeroJar />
         </div>
+        {/* Where the travelling bee hovers in the hero, beside the open jar. */}
+        <span className="bee-spot hero-spot" data-bee="hover" aria-hidden />
         <div className="hero-shade" aria-hidden />
         <div className="wrap hero-copy">
           <p className="eyebrow">
@@ -47,7 +51,21 @@ export default function Home() {
         </div>
       </section>
 
-      <HoneyStory />
+      <div className="story-flow" id="story">
+        {sections.map((sec, i) => {
+          const c = chapters[i];
+          return (
+            <StorySection key={sec.id} {...sec} kicker={c.kicker} title={c.title} text={c.text} index={i + 1} total={sections.length}>
+              {sec.id === "jar" ? (
+                <Link className="btn btn-light chapter-cta" href="/shop">
+                  Taste the honey
+                </Link>
+              ) : null}
+            </StorySection>
+          );
+        })}
+      </div>
+      <BeeLayer />
 
       <section className="section">
         <div className="wrap">
