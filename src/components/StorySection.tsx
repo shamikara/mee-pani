@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { DepthPhoto } from "./DepthPhoto";
 
 export type Spot = {
   /** Where the bee lands, as fractions of the picture (0,0 = top-left, before mirroring). */
@@ -24,6 +25,8 @@ type Props = {
   /** On phones, which part to keep. */
   positionNarrow?: [number, number];
   mirror?: boolean;
+  /** Optional depth map (bright = near) for the 2.5D zoom-and-look-around effect. */
+  depth?: string;
   spot: Spot;
   kicker: string;
   title: string;
@@ -42,6 +45,8 @@ type Props = {
 export function StorySection(p: Props) {
   const box = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
+  const spotRef = useRef<HTMLSpanElement>(null);
+  const [depthReady, setDepthReady] = useState(false);
   const [spot, setSpot] = useState<{ left: number; top: number; size: number } | null>(null);
 
   useEffect(() => {
@@ -96,11 +101,27 @@ export function StorySection(p: Props) {
             alt={p.alt}
             fill
             sizes="100vw"
-            className={`chapter-img${p.mirror ? " mirror" : ""}`}
+            className={`chapter-img${p.mirror ? " mirror" : ""}${depthReady ? " under-depth" : ""}`}
             style={{ objectPosition: `${px * 100}% ${py * 100}%`, ["--pos-narrow" as string]: p.positionNarrow ? `${p.positionNarrow[0] * 100}% ${p.positionNarrow[1] * 100}%` : undefined }}
           />
+          {p.depth ? (
+            <DepthPhoto
+              src={p.src}
+              depth={p.depth}
+              width={p.width}
+              height={p.height}
+              position={p.position}
+              positionNarrow={p.positionNarrow}
+              mirror={p.mirror}
+              spot={p.spot}
+              section={box}
+              spotEl={spotRef}
+              onReady={() => setDepthReady(true)}
+            />
+          ) : null}
           {spot ? (
             <span
+              ref={spotRef}
               className="bee-spot"
               data-bee={p.spot.pose}
               data-bee-turn={p.spot.turn ?? 0.3}

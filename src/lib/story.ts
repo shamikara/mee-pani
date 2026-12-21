@@ -46,14 +46,15 @@ export const gardenPhoto = {
 export const sections = [
   {
     id: "flower",
-    src: "/story/garden.jpg",
-    alt: "Pink cosmos flowers in a sunny wild garden",
-    width: 2100,
-    height: 2800,
-    mirror: true,
-    position: [0.5, 0.62] as [number, number],
-    positionNarrow: [0.62, 0.55] as [number, number],
-    spot: { x: 0.347, y: 0.641, size: 0.046, pose: "top" as const, turn: 0.35 },
+    src: "/story/lily.jpg",
+    depth: "/story/lily-depth.png",
+    alt: "A pink water lily bud opening on a calm pond among lily pads",
+    width: 2400,
+    height: 1600,
+    position: [0.5, 0.55] as [number, number],
+    positionNarrow: [0.66, 0.5] as [number, number],
+    // The bee stands on top of the bud, in profile (the photo is taken low across the water).
+    spot: { x: 0.658, y: 0.532, size: 0.05, pose: "side" as const, turn: 0.35 },
   },
   {
     id: "hive",

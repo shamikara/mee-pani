@@ -1343,3 +1343,13 @@ p {
   height: 22vh;
   background: linear-gradient(180deg, #141b0e, var(--cream));
 }
+.depth-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.chapter-img.under-depth {
+  visibility: hidden;
+}

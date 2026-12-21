@@ -45,7 +45,7 @@ export function Footer() {
           . Mee Pani is not a real company; products, prices and places are sample content.
         </p>
         <p>
-          3D models from Sketchfab: bee by LasquetiSpice, honey dipper by grove4069, honeycomb by RISDNaturelab, wild hive by fujisan (CC BY 4.0). Forest light from Poly Haven (CC0). Garden photo by Tracy Brower on Unsplash.
+          3D models from Sketchfab: bee by LasquetiSpice, honey dipper by grove4069, honeycomb by RISDNaturelab, wild hive by fujisan (CC BY 4.0). Forest light from Poly Haven (CC0). Water lily photo by Carlos de Miguel on Unsplash.
         </p>
       </div>
     </footer>
