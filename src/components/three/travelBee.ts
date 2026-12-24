@@ -14,7 +14,21 @@ import { beeActions } from "./bee";
 import { fit, loadModel } from "./loadModel";
 
 type Pose = "hover" | "top" | "side";
-type Spot = { x: number; y: number; size: number; pose: Pose; focus: number; turn: number };
+/** How the bee is lit and softened to match the picture under it. */
+export type BeeLook = {
+  sun: string; // key light colour
+  sunI: number; // key light strength
+  sky: string; // ambient from above
+  ground: string; // ambient from below
+  amb: number; // ambient strength
+  exp: number; // exposure
+  blur: number; // softness in px, to match the photo's focus
+  sat: number; // saturation (misty light is less saturated)
+  con: number; // contrast (haze lowers it)
+  shadow: number; // contact shadow strength when landed
+};
+const DEFAULT_LOOK: BeeLook = { sun: "#ffe2b0", sunI: 2.4, sky: "#fff1d6", ground: "#4a5a2a", amb: 0.9, exp: 1, blur: 0, sat: 1, con: 1, shadow: 0.45 };
+type Spot = { x: number; y: number; size: number; pose: Pose; focus: number; turn: number; look: BeeLook };
 
 const FOV = 30;
 const DIST = 10;
@@ -55,7 +69,8 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
   const pm = new THREE.PMREMGenerator(r);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.7;
-  scene.add(new THREE.HemisphereLight(0xfff1d6, 0x4a5a2a, 0.9));
+  const hemi = new THREE.HemisphereLight(0xfff1d6, 0x4a5a2a, 0.9);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffe2b0, 2.4);
   sun.position.set(-3, 5, 6);
   scene.add(sun);
@@ -68,6 +83,22 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
   const bee = new THREE.Group();
   bee.visible = false;
   scene.add(bee);
+  // Soft contact shadow under the legs when the bee sits on something.
+  const shadowTex = (() => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 128;
+    const c = cv.getContext("2d")!;
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(0,0,0,1)");
+    g.addColorStop(0.5, "rgba(0,0,0,0.6)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(cv);
+  })();
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTex, color: 0x0b0804, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  shadow.renderOrder = -1;
+  scene.add(shadow);
   let act: ReturnType<typeof beeActions> | null = null;
   loadModel("bee").then((m) => {
     bee.add(fit(m.scene, 1));
@@ -108,8 +139,10 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
         size: b.width,
         pose: (el.dataset.bee as Pose) || "hover",
         // The scroll position at which this spot sits at the "stage" height of the screen.
-        focus: b.top + b.height / 2 + window.scrollY - vh * 0.5,
+        // A spot that moves inside a pinned section says outright when it should be reached.
+        focus: el.dataset.beeFocus ? Number(el.dataset.beeFocus) : b.top + b.height / 2 + window.scrollY - vh * 0.5,
         turn: Number(el.dataset.beeTurn || 0.3),
+        look: el.dataset.beeLook ? { ...DEFAULT_LOOK, ...JSON.parse(el.dataset.beeLook) } : DEFAULT_LOOK,
       };
     });
   };
@@ -120,6 +153,8 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
   const flyQ = new THREE.Quaternion();
   const tmpM = new THREE.Matrix4();
   const timer = new THREE.Timer();
+  const tmpC = new THREE.Color();
+  let lastFilter = "";
 
   const frame = () => {
     timer.update();
@@ -205,9 +240,42 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
     if (landed || reduce) bee.quaternion.copy(target);
     else bee.quaternion.slerp(target, Math.min(1, dt * 7));
 
+    // Match the picture underneath: blend the two spots' looks along the flight.
+    const la = a.look;
+    const lb = b.look;
+    const mix = (x: number, y: number) => x + (y - x) * k;
+    sun.color.set(la.sun).lerp(tmpC.set(lb.sun), k);
+    sun.intensity = mix(la.sunI, lb.sunI);
+    hemi.color.set(la.sky).lerp(tmpC.set(lb.sky), k);
+    hemi.groundColor.set(la.ground).lerp(tmpC.set(lb.ground), k);
+    hemi.intensity = mix(la.amb, lb.amb);
+    r.toneMappingExposure = mix(la.exp, lb.exp);
+    // A bee flying nearer the lens is a touch sharper than one resting in the photo's focus plane.
+    const blur = mix(la.blur, lb.blur) * (0.5 + 0.5 * restW);
+    const filter = `blur(${blur.toFixed(2)}px) saturate(${mix(la.sat, lb.sat).toFixed(3)}) contrast(${mix(la.con, lb.con).toFixed(3)})`;
+    if (filter !== lastFilter) {
+      canvas.style.filter = filter;
+      lastFilter = filter;
+    }
+
     // Screen → world on the plane the camera looks at.
     bee.position.set((pos.x - vw / 2) * worldPerPx, -(pos.y - vh / 2) * worldPerPx, 0);
     bee.scale.setScalar(Math.max(1, size) * worldPerPx);
+    // Contact shadow: only when sitting. Under the legs in profile; offset down-right from above.
+    const sit = at.pose !== "hover" ? restW : 0;
+    const look = k < 0.5 ? la : lb;
+    shadow.material.opacity = sit * look.shadow;
+    shadow.visible = shadow.material.opacity > 0.01;
+    if (shadow.visible) {
+      const w = size * worldPerPx;
+      if (at.pose === "side") {
+        shadow.position.set(bee.position.x, bee.position.y - w * 0.32, -w * 0.2);
+        shadow.scale.set(w * 1.05, w * 0.22, 1);
+      } else {
+        shadow.position.set(bee.position.x + w * 0.08, bee.position.y - w * 0.1, -w * 0.4);
+        shadow.scale.set(w * 0.9, w * 0.75, 1);
+      }
+    }
     // Hide when its spots are all off screen (e.g. far down the page, after the jar).
     bee.visible = pos.y > -vh * 0.3 && pos.y < vh * 1.3;
     r.render(scene, cam);

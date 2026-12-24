@@ -46,15 +46,16 @@ export const gardenPhoto = {
 export const sections = [
   {
     id: "flower",
-    src: "/story/lily.jpg",
-    depth: "/story/lily-depth.png",
-    alt: "A pink water lily bud opening on a calm pond among lily pads",
-    width: 2400,
-    height: 1600,
-    position: [0.5, 0.55] as [number, number],
+    kind: "bloom" as const,
+    dir: "/story/bloom",
+    alt: "A pink water lily opening on a misty pond, seen from the water and then from above",
+    position: [0.5, 0.5] as [number, number],
     positionNarrow: [0.66, 0.5] as [number, number],
-    // The bee stands on top of the bud, in profile (the photo is taken low across the water).
-    spot: { x: 0.658, y: 0.532, size: 0.05, pose: "side" as const, turn: 0.35 },
+    // The bee is about a fifth of the open flower's width, and lands as it finishes opening.
+    beeScale: 0.2,
+    landAt: 0.92,
+    // Soft, cool pond light from above.
+    look: { sun: "#eef0f4", sunI: 1.3, sky: "#e6ebf0", ground: "#2c3532", amb: 1.3, exp: 0.95, blur: 0.5, sat: 0.85, con: 0.9, shadow: 0.4 },
   },
   {
     id: "hive",
@@ -65,6 +66,8 @@ export const sections = [
     position: [0.5, 0.5] as [number, number],
     positionNarrow: [0.67, 0.5] as [number, number],
     spot: { x: 0.669, y: 0.578, size: 0.045, pose: "top" as const, turn: -0.4 },
+    // Deep forest shade with warm light behind.
+    look: { sun: "#ffd29a", sunI: 1.6, sky: "#d9e2c4", ground: "#2a3418", amb: 0.85, exp: 0.92, blur: 0.35, sat: 0.9, con: 0.95, shadow: 0.5 },
   },
   {
     id: "comb",
@@ -75,6 +78,8 @@ export const sections = [
     position: [0.5, 0.5] as [number, number],
     positionNarrow: [0.67, 0.5] as [number, number],
     spot: { x: 0.666, y: 0.461, size: 0.045, pose: "top" as const, turn: 0.6 },
+    // Lit by the glowing comb: warm and golden.
+    look: { sun: "#ffc06a", sunI: 2.0, sky: "#ffe2b4", ground: "#5a3a10", amb: 1.0, exp: 1.0, blur: 0.3, sat: 1.0, con: 0.97, shadow: 0.45 },
   },
   {
     id: "jar",
@@ -85,5 +90,7 @@ export const sections = [
     position: [0.5, 0.5] as [number, number],
     positionNarrow: [0.68, 0.5] as [number, number],
     spot: { x: 0.675, y: 0.236, size: 0.05, pose: "side" as const, turn: 0.35 },
+    // Sunlit forest, like the hero.
+    look: { sun: "#ffe2b0", sunI: 2.3, sky: "#fff1d6", ground: "#4a5a2a", amb: 0.9, exp: 1.0, blur: 0.25, sat: 0.97, con: 0.97, shadow: 0.45 },
   },
 ];

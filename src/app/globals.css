@@ -1353,3 +1353,66 @@ p {
 .chapter-img.under-depth {
   visibility: hidden;
 }
+
+/* The bloom: the screen stays pinned while the clip plays with the scroll. */
+.bloom {
+  position: relative;
+  height: 340svh;
+  color: #f6eedc;
+}
+.bloom-stick {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+}
+.bloom-media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+.bloom-poster,
+.bloom-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.bloom-poster {
+  object-fit: cover;
+}
+.bloom-stick::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(14, 20, 9, 0.66) 0%, rgba(14, 20, 9, 0.32) 32%, rgba(14, 20, 9, 0) 55%);
+}
+.bloom .eyebrow {
+  color: #e8c27a;
+}
+.bloom h2 {
+  font-size: clamp(2.3rem, 4.4vw, 4rem);
+}
+@media (max-width: 760px) {
+  .bloom-stick {
+    align-items: flex-end;
+    padding-bottom: 14svh;
+  }
+  .bloom-poster[style*="--pos-narrow"] {
+    object-position: var(--pos-narrow) !important;
+  }
+  .bloom-stick::before {
+    background: linear-gradient(180deg, rgba(14, 20, 9, 0) 45%, rgba(14, 20, 9, 0.7) 78%, rgba(14, 20, 9, 0.85) 100%);
+  }
+  .bloom h2 {
+    font-size: 2.1rem;
+  }
+}

@@ -45,8 +45,12 @@ type Props = {
   position: [number, number];
   positionNarrow?: [number, number];
   mirror?: boolean;
-  /** Flower centre and radius-ish size (fractions of the picture), as for the bee spot. */
+  /** The bee's landing point and size (fractions of the picture). */
   spot: { x: number; y: number; size: number };
+  /** The flower's centre, which the zoom pushes in on (defaults to the landing point). */
+  center?: [number, number];
+  /** How near the landing point is in the depth map (0 far … 1 near). */
+  spotDepth?: number;
   /** The section, to measure scroll progress through it. */
   section: React.RefObject<HTMLElement | null>;
   /** The landing-spot element, moved and scaled with the flower. */
@@ -143,9 +147,13 @@ export function DepthPhoto(p: Props) {
         ro.observe(cv);
         cleanup.push(() => ro.disconnect());
 
-        const cx = p.mirror ? 1 - p.spot.x : p.spot.x;
-        const cy = p.spot.y;
+        const [ccx, ccy] = p.center ?? [p.spot.x, p.spot.y];
+        const cx = p.mirror ? 1 - ccx : ccx;
+        const cy = ccy;
         gl.uniform2f(uC, cx, cy);
+        const sx0 = p.mirror ? 1 - p.spot.x : p.spot.x;
+        const sy0 = p.spot.y;
+        const L = p.spotDepth ?? 0.9;
 
         // Look-around input: mouse on desktop; the phone's tilt where allowed; a gentle drift otherwise.
         let tx = 0,
@@ -202,14 +210,17 @@ export function DepthPhoto(p: Props) {
           // Where the flower's centre is drawn now, and how big: move the bee's spot there.
           const spot = p.spotEl.current;
           if (spot) {
-            // Invert the shader for the flower centre (depth ≈ 1), including the global zoom g.
-            const dX = cx + ox * 0.55 * (1 + z);
-            const dY = cy + oy * 0.55 * (1 + z);
+            // Invert the shader for the landing point (at depth L), including the global zoom g:
+            // the shader samples q = c + (D - c)/(1 + zL) - off(L - .45), so a point s is drawn at
+            // D = c + (s - c + off(L - .45))(1 + zL), then scaled about c by (1 + g).
+            const k = 1 + z * L;
+            const dX = cx + (sx0 - cx + ox * (L - 0.45)) * k;
+            const dY = cy + (sy0 - cy + oy * (L - 0.45)) * k;
             const sX = cx + (dX - cx) * (1 + g);
             const sY = cy + (dY - cy) * (1 + g);
             const left = geo.ox + sX * geo.dw;
             const top = geo.oy + sY * geo.dh;
-            const sz = p.spot.size * geo.dw * (1 + z) * (1 + g);
+            const sz = p.spot.size * geo.dw * k * (1 + g);
             spot.style.left = `${left - sz / 2}px`;
             spot.style.top = `${top - sz / 2}px`;
             spot.style.width = spot.style.height = `${sz}px`;

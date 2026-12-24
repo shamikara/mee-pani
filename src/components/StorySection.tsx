@@ -27,7 +27,12 @@ type Props = {
   mirror?: boolean;
   /** Optional depth map (bright = near) for the 2.5D zoom-and-look-around effect. */
   depth?: string;
+  /** With a depth map: the flower's centre (the zoom pushes in on it) and how near the landing point is. */
+  center?: [number, number];
+  spotDepth?: number;
   spot: Spot;
+  /** How the travelling bee should be lit and softened on this picture. */
+  look?: Record<string, string | number>;
   kicker: string;
   title: string;
   text: string;
@@ -114,6 +119,8 @@ export function StorySection(p: Props) {
               positionNarrow={p.positionNarrow}
               mirror={p.mirror}
               spot={p.spot}
+              center={p.center}
+              spotDepth={p.spotDepth}
               section={box}
               spotEl={spotRef}
               onReady={() => setDepthReady(true)}
@@ -125,6 +132,7 @@ export function StorySection(p: Props) {
               className="bee-spot"
               data-bee={p.spot.pose}
               data-bee-turn={p.spot.turn ?? 0.3}
+              data-bee-look={p.look ? JSON.stringify(p.look) : undefined}
               style={{ left: spot.left - spot.size / 2, top: spot.top - spot.size / 2, width: spot.size, height: spot.size }}
               aria-hidden
             />

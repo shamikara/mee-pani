@@ -3,6 +3,7 @@ import Link from "next/link";
 import { HeroJar } from "@/components/HeroJar";
 import { BeeLayer } from "@/components/BeeLayer";
 import { StorySection } from "@/components/StorySection";
+import { BloomSection } from "@/components/BloomSection";
 import { chapters, sections } from "@/lib/story";
 import { ProductCard } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
@@ -54,6 +55,9 @@ export default function Home() {
       <div className="story-flow" id="story">
         {sections.map((sec, i) => {
           const c = chapters[i];
+          if ("kind" in sec && sec.kind === "bloom") {
+            return <BloomSection key={sec.id} {...sec} kicker={c.kicker} title={c.title} text={c.text} index={i + 1} total={sections.length} />;
+          }
           return (
             <StorySection key={sec.id} {...sec} kicker={c.kicker} title={c.title} text={c.text} index={i + 1} total={sections.length}>
               {sec.id === "jar" ? (
