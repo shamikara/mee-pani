@@ -2,29 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type BloomData = {
+type Track = {
+  fps: number;
   count: number;
   width: number;
   height: number;
-  cuts: number[];
-  /** Cumulative motion per frame (0…1): scroll maps to equal visual change, not clip time. */
-  t: number[];
-  /** Per frame: flower centre x, y (fractions of the frame) and flower width. */
+  /** Per video frame: flower centre x, y (fractions of the frame) and flower width. */
   spot: [number, number, number][];
 };
 
 type Props = {
   id: string;
-  /** Folder holding f000.webp… and bloom.json. */
+  /** Folder holding bloom.mp4, bloom.webm, first.webp, last.webp and track.json. */
   dir: string;
   alt: string;
   /** Which part of the frame to keep when cropped to fill the screen. */
   position: [number, number];
-  positionNarrow?: [number, number];
   /** Bee size as a fraction of the flower's width. */
   beeScale: number;
-  /** How far through the scroll the bee should be standing on the flower (0…1). */
-  landAt: number;
   look?: Record<string, string | number>;
   kicker: string;
   title: string;
@@ -39,173 +34,169 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 /**
- * The bloom: a tall section whose screen stays pinned while the clip plays frame by
- * frame with the scroll (neighbouring frames cross-faded, playback eased toward the
- * scroll so it glides). The bee's landing spot follows the flower in every frame.
+ * The bloom. The screen pins, and once it's reached the film plays forward on its own,
+ * once, until the flower is open (it never scrubs, so there's no half-faded frame to stop
+ * on). Scrolling on while it plays speeds it up so it's always open before the section
+ * moves on. Only going back to the top resets it, out of sight. When it's open, the
+ * landing spot is marked ready and the travelling bee flies in; it follows the flower.
  */
 export function BloomSection(p: Props) {
   const box = useRef<HTMLElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
   const spotRef = useRef<HTMLSpanElement>(null);
-  const [focus, setFocus] = useState<number | null>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  const [marks, setMarks] = useState<{ from: number; focus: number } | null>(null);
 
   useEffect(() => {
     const el = box.current;
-    const cv = canvas.current;
+    const v = video.current;
     const spotEl = spotRef.current;
-    if (!el || !cv || !spotEl) return;
-    const ctx = cv.getContext("2d");
-    if (!ctx) return;
+    if (!el || !v || !spotEl) return;
     let alive = true;
     let raf = 0;
-    let data: BloomData | null = null;
-    const imgs: (HTMLImageElement | null)[] = [];
-    const narrow = window.matchMedia("(max-width: 760px)").matches;
+    let track: Track | null = null;
+    let state: "idle" | "playing" | "open" = "idle";
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let shown = 0; // eased frame position (fractional)
-    let geo = { ox: 0, oy: 0, dw: 1, dh: 1, w: 1, h: 1 };
 
-    const size = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = cv.clientWidth;
-      const h = cv.clientHeight;
-      cv.width = Math.round(w * dpr);
-      cv.height = Math.round(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.imageSmoothingQuality = "high";
-      if (data) {
-        const [px, py] = window.innerWidth < 760 && p.positionNarrow ? p.positionNarrow : p.position;
-        const s = Math.max(w / data.width, h / data.height);
-        const dw = data.width * s;
-        const dh = data.height * s;
-        geo = { ox: (w - dw) * px, oy: (h - dh) * py, dw, dh, w, h };
-      }
-      // The scroll position where the bee should stand on the open flower.
+    const measure = () => {
       const top = el.getBoundingClientRect().top + window.scrollY;
-      setFocus(Math.round(top + (el.offsetHeight - window.innerHeight) * p.landAt));
+      const vh = window.innerHeight;
+      // from: below this scroll the bee belongs to the hero; focus: where the pin releases.
+      setMarks({ from: Math.round(top - vh * 0.5), focus: Math.round(top + el.offsetHeight - vh) });
     };
-
-    // Scroll progress through the pinned part (0 at pin, 1 at release).
     const progress = () => {
       const r = el.getBoundingClientRect();
-      const run = el.offsetHeight - window.innerHeight;
-      return Math.min(1, Math.max(0, -r.top / Math.max(1, run)));
+      return Math.min(1, Math.max(0, -r.top / Math.max(1, el.offsetHeight - window.innerHeight)));
     };
-    // Progress → fractional frame, through the motion curve.
-    const frameAt = (q: number) => {
-      const t = data!.t;
-      let i = 0;
-      while (i < t.length - 2 && t[i + 1] < q) i++;
-      const f = (q - t[i]) / Math.max(1e-6, t[i + 1] - t[i]);
-      return i + Math.min(1, Math.max(0, f));
+    const open = () => {
+      state = "open";
+      spotEl.dataset.beeReady = "1";
+      el.classList.add("is-open");
     };
-    const nearestLoaded = (i: number) => {
-      for (let d = 0; d < imgs.length; d++) {
-        if (imgs[i - d]?.complete && imgs[i - d]?.naturalWidth) return i - d;
-        if (imgs[i + d]?.complete && imgs[i + d]?.naturalWidth) return i + d;
-      }
-      return -1;
+    const reset = () => {
+      state = "idle";
+      v.pause();
+      v.playbackRate = 1;
+      try {
+        v.currentTime = 0;
+      } catch {}
+      delete spotEl.dataset.beeReady;
+      el.classList.remove("is-open");
     };
+    v.addEventListener("ended", open);
 
-    const draw = () => {
-      raf = requestAnimationFrame(draw);
-      if (!data) return;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
       const r = el.getBoundingClientRect();
-      if (r.bottom < -50 || r.top > window.innerHeight + 50) return;
-      const target = frameAt(progress());
-      shown = reduce ? target : shown + (target - shown) * 0.18;
-      if (Math.abs(target - shown) < 0.002) shown = target;
-      const step = narrow ? 2 : 1;
-      const lo = Math.floor(shown / step) * step;
-      const hi = Math.min(data.count - 1, lo + step);
-      const a = nearestLoaded(lo);
-      if (a < 0) return;
-      const b = nearestLoaded(hi);
-      const mix = hi === lo ? 0 : (shown - lo) / (hi - lo);
-      const sa = data.spot[Math.floor(shown)];
-      const sb = data.spot[Math.min(data.count - 1, Math.floor(shown) + 1)];
-      const m = shown - Math.floor(shown);
-      const sx = sa[0] + (sb[0] - sa[0]) * m;
-      const sy = sa[1] + (sb[1] - sa[1]) * m;
-      const sw = sa[2] + (sb[2] - sa[2]) * m;
-      const { oy, dw, dh, w, h } = geo;
-      let ox = geo.ox;
-      // On a tall phone screen only a slice of the frame shows: keep the flower in it.
-      if (window.innerWidth < 760 && dw > w) ox = Math.min(0, Math.max(w - dw, w * 0.5 - sx * dw));
-      ctx.clearRect(0, 0, w, h);
-      ctx.globalAlpha = 1;
-      ctx.drawImage(imgs[a]!, ox, oy, dw, dh);
-      if (b >= 0 && b !== a && mix > 0.01) {
-        ctx.globalAlpha = mix;
-        ctx.drawImage(imgs[b]!, ox, oy, dw, dh);
-        ctx.globalAlpha = 1;
+      const vh = window.innerHeight;
+      // Back at the top (the bloom out of sight below): get ready to play again.
+      if (r.top > vh * 0.9) {
+        if (state !== "idle") reset();
+        return;
       }
-      // Landing spot on the flower, blended between the two frames.
+      if (r.bottom < 0) return;
+      const q = progress();
+      // Start once the screen has nearly pinned.
+      if (state === "idle" && r.top < vh * 0.15) {
+        if (reduce) {
+          try {
+            v.currentTime = v.duration || 0;
+          } catch {}
+          open();
+        } else {
+          state = "playing";
+          v.play().catch(() => open());
+        }
+      }
+      if (state === "playing" && v.duration) {
+        // Keep ahead of the scroll: the film must finish by ~80% of the pin.
+        const need = Math.min(1, q / 0.8);
+        const have = v.currentTime / v.duration;
+        v.playbackRate = need > have + 0.04 ? Math.min(3, 1 + (need - have) * 6) : 1;
+        if (q > 0.97) {
+          v.pause();
+          try {
+            v.currentTime = v.duration;
+          } catch {}
+          open();
+        }
+      }
+      if (copyRef.current) copyRef.current.style.opacity = String(1 - smooth(0.15, 0.6, state === "idle" ? 0 : v.currentTime / (v.duration || 1)));
+
+      // Crop and landing spot follow the flower in the frame on screen.
+      if (!track) return;
+      const f = Math.min(track.count - 1, Math.max(0, v.currentTime * track.fps));
+      const a = track.spot[Math.floor(f)];
+      const b = track.spot[Math.min(track.count - 1, Math.floor(f) + 1)];
+      const m = f - Math.floor(f);
+      const sx = a[0] + (b[0] - a[0]) * m;
+      const sy = a[1] + (b[1] - a[1]) * m;
+      const sw = a[2] + (b[2] - a[2]) * m;
+      const w = v.clientWidth;
+      const h = v.clientHeight;
+      const s = Math.max(w / track.width, h / track.height);
+      const dw = track.width * s;
+      const dh = track.height * s;
+      let ox = (w - dw) * p.position[0];
+      const oy = (h - dh) * p.position[1];
+      // A tall phone screen shows only a slice of the frame: keep the flower in it.
+      if (dw - w > 2) {
+        ox = Math.min(0, Math.max(w - dw, w * 0.5 - sx * dw));
+        v.style.objectPosition = `${((ox / (w - dw)) * 100).toFixed(2)}% ${p.position[1] * 100}%`;
+      }
       const bs = Math.max(18, sw * dw * p.beeScale);
       spotEl.style.left = `${ox + sx * dw - bs / 2}px`;
       spotEl.style.top = `${oy + sy * dh - bs / 2}px`;
       spotEl.style.width = spotEl.style.height = `${bs}px`;
-      // The text bows out as the camera rises over the flower.
-      const copy = el.querySelector<HTMLElement>(".bloom-copy");
-      if (copy) copy.style.opacity = String(1 - smooth(0.55, 0.8, progress()));
     };
 
-    fetch(`${p.dir}/bloom.json`)
+    fetch(`${p.dir}/track.json`)
       .then((r) => r.json())
-      .then((d: BloomData) => {
-        if (!alive) return;
-        data = d;
-        size();
-        // Load the first frame first, then the rest in order (every other on phones).
-        const step = narrow ? 2 : 1;
-        const order: number[] = [];
-        for (let i = 0; i < d.count; i += step) order.push(i);
-        if (order[order.length - 1] !== d.count - 1) order.push(d.count - 1);
-        let next = 0;
-        const pump = () => {
-          if (!alive || next >= order.length) return;
-          const i = order[next++];
-          const im = new Image();
-          im.decoding = "async";
-          im.onload = im.onerror = pump;
-          im.src = `${p.dir}/f${String(i).padStart(3, "0")}.webp`;
-          imgs[i] = im;
-        };
-        for (let k = 0; k < 4; k++) pump();
-        draw();
+      .then((t: Track) => {
+        if (alive) track = t;
       });
-    const ro = new ResizeObserver(size);
-    ro.observe(cv);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    tick();
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      v.removeEventListener("ended", open);
     };
-  }, [p.dir, p.position, p.positionNarrow, p.beeScale, p.landAt]);
+  }, [p.dir, p.position, p.beeScale]);
 
   return (
     <section ref={box} className="bloom" id={p.id} aria-labelledby={`${p.id}-title`}>
       <div className="bloom-stick">
         <div className="bloom-media">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="bloom-poster"
-            src={`${p.dir}/f000.webp`}
-            alt={p.alt}
-            style={{ objectPosition: `${p.position[0] * 100}% ${p.position[1] * 100}%`, ["--pos-narrow" as string]: p.positionNarrow ? `${p.positionNarrow[0] * 100}% ${p.positionNarrow[1] * 100}%` : undefined }}
-          />
-          <canvas ref={canvas} className="bloom-canvas" aria-hidden />
+          <video
+            ref={video}
+            className="bloom-video"
+            muted
+            playsInline
+            preload="auto"
+            poster={`${p.dir}/first.webp`}
+            aria-label={p.alt}
+            style={{ objectPosition: `${p.position[0] * 100}% ${p.position[1] * 100}%` }}
+          >
+            <source src={`${p.dir}/bloom.webm`} type="video/webm" />
+            <source src={`${p.dir}/bloom.mp4`} type="video/mp4" />
+          </video>
           <span
             ref={spotRef}
             className="bee-spot"
             data-bee="top"
             data-bee-turn={0.35}
-            data-bee-focus={focus ?? undefined}
+            data-bee-gate=""
+            data-bee-gate-from={marks?.from}
+            data-bee-focus={marks?.focus}
             data-bee-look={p.look ? JSON.stringify(p.look) : undefined}
             aria-hidden
           />
         </div>
-        <div className="wrap chapter-copy bloom-copy">
+        <div ref={copyRef} className="wrap chapter-copy bloom-copy">
           <p className="eyebrow">
             {p.index} / {p.total} · {p.kicker}
           </p>

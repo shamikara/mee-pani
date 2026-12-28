@@ -28,7 +28,20 @@ export type BeeLook = {
   shadow: number; // contact shadow strength when landed
 };
 const DEFAULT_LOOK: BeeLook = { sun: "#ffe2b0", sunI: 2.4, sky: "#fff1d6", ground: "#4a5a2a", amb: 0.9, exp: 1, blur: 0, sat: 1, con: 1, shadow: 0.45 };
-type Spot = { x: number; y: number; size: number; pose: Pose; focus: number; turn: number; look: BeeLook };
+type Spot = {
+  x: number;
+  y: number;
+  size: number;
+  pose: Pose;
+  focus: number;
+  turn: number;
+  look: BeeLook;
+  /** A gated spot is flown to on a timer once it says it's ready (the bloom has opened), not with the scroll. */
+  gate: boolean;
+  ready: boolean;
+  /** Above this scroll position the bee flies back from a gated spot to the one before it. */
+  gateFrom: number;
+};
 
 const FOV = 30;
 const DIST = 10;
@@ -143,6 +156,9 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
         focus: el.dataset.beeFocus ? Number(el.dataset.beeFocus) : b.top + b.height / 2 + window.scrollY - vh * 0.5,
         turn: Number(el.dataset.beeTurn || 0.3),
         look: el.dataset.beeLook ? { ...DEFAULT_LOOK, ...JSON.parse(el.dataset.beeLook) } : DEFAULT_LOOK,
+        gate: el.dataset.beeGate !== undefined,
+        ready: el.dataset.beeReady === "1",
+        gateFrom: Number(el.dataset.beeGateFrom || 0),
       };
     });
   };
@@ -155,6 +171,8 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
   const timer = new THREE.Timer();
   const tmpC = new THREE.Color();
   let lastFilter = "";
+  let gateT = 0; // 0 = at the spot before a gated one, 1 = at the gated spot (timed, not scrolled)
+  let homeward = false; // flying back from a gated spot
 
   const frame = () => {
     timer.update();
@@ -174,7 +192,20 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
     const span = Math.max(1, b.focus - Math.max(0, a.focus));
     const along = a === b ? 0 : (y - Math.max(0, a.focus)) / span;
     // Rest at A for the first part, fly, arrive at B and settle before it reaches mid-screen.
-    const k = reduce ? (along < 0.5 ? 0 : 1) : smooth(0.28, 0.82, along);
+    let k = reduce ? (along < 0.5 ? 0 : 1) : smooth(0.28, 0.82, along);
+    // Into a gated spot: wait until it's ready, then fly in over ~1.8 s; scroll back above
+    // its start and the bee flies home again over the same time, rather than reversing with the scroll.
+    if (a !== b && b.gate) {
+      const want = b.ready && y >= b.gateFrom;
+      homeward = !want && gateT > 0;
+      gateT = Math.min(1, Math.max(0, gateT + (want ? 1 : -1) * (reduce ? 1 : dt / 1.8)));
+      k = smooth(0, 1, gateT);
+    } else if (a.gate) {
+      gateT = 1;
+      homeward = false;
+    } else {
+      homeward = false;
+    }
 
     // Target on screen: along a lifted arc, bigger in the middle as it flies nearer the lens.
     let tx = a.x + (b.x - a.x) * k;
@@ -216,8 +247,8 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
 
     // Animation state.
     if (act) {
-      const leaving = a.pose !== "hover" && k > 0.005 && k < 0.18;
-      const arriving = b.pose !== "hover" && k > 0.82 && k < 0.985;
+      const leaving = (a.pose !== "hover" && k > 0.005 && k < 0.18) || (homeward && k > 0.82);
+      const arriving = !homeward && b.pose !== "hover" && k > 0.82 && k < 0.985;
       if (landed) act.set("rest");
       else if (arriving) act.set("land");
       else if (leaving) act.set("takeoff");
@@ -228,6 +259,7 @@ export function createTravelBee(canvas: HTMLCanvasElement, reduce: boolean) {
     // Orientation: pose at a spot, otherwise face the direction of flight (banking into turns).
     const restQ = poseQuaternion(at.pose, at.turn);
     const dir = new THREE.Vector3(b.x - a.x, -(b.y - a.y) + Math.cos(Math.PI * k) * vh * 0.14 * Math.PI, 0);
+    if (homeward) dir.negate();
     if (dir.lengthSq() < 1) dir.set(-1, 0, 0);
     dir.normalize();
     dir.z = 0.45; // three-quarter, so we see the bee, not just its profile

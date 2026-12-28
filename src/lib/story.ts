@@ -50,10 +50,8 @@ export const sections = [
     dir: "/story/bloom",
     alt: "A pink water lily opening on a misty pond, seen from the water and then from above",
     position: [0.5, 0.5] as [number, number],
-    positionNarrow: [0.66, 0.5] as [number, number],
-    // The bee is about a fifth of the open flower's width, and lands as it finishes opening.
+    // The bee is about a fifth of the open flower's width; it flies in once the flower has opened.
     beeScale: 0.2,
-    landAt: 0.92,
     // Soft, cool pond light from above.
     look: { sun: "#eef0f4", sunI: 1.3, sky: "#e6ebf0", ground: "#2c3532", amb: 1.3, exp: 0.95, blur: 0.5, sat: 0.85, con: 0.9, shadow: 0.4 },
   },
