@@ -470,7 +470,9 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
     const t = o.reduce ? 1.5 : timer.getElapsed();
     // Gentle camera breathing.
     const narrow = cam.aspect < 1.05;
-    cam.position.set(Math.sin(t * 0.15) * 0.35, (narrow ? 2.5 : 1.9) + Math.sin(t * 0.2) * 0.06, narrow ? 13.5 : 7.9);
+    // Laptop-width screens give the text a bigger share, so step back a little there.
+    const far = narrow ? 13.5 : 7.9 + Math.max(0, 1.6 - cam.aspect) * 2.4;
+    cam.position.set(Math.sin(t * 0.15) * 0.35, (narrow ? 2.5 : 1.9) + Math.sin(t * 0.2) * 0.06, far);
     cam.lookAt(look);
 
     leaves.sway(t);
@@ -488,7 +490,9 @@ export function createHeroView(canvas: HTMLCanvasElement, o: { serif: string; sa
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     // On wide screens the text sits left, so slide the picture right.
-    if (w / h > 1.05) cam.setViewOffset(w, h, -w * 0.27, h * 0.02, w, h);
+    // The narrower the screen, the further right (so the lid and comb stay clear of the words).
+    const a = w / h;
+    if (a > 1.05) cam.setViewOffset(w, h, -w * (0.27 + Math.max(0, 1.6 - a) * 0.12), h * 0.02, w, h);
     else cam.setViewOffset(w, h, w * 0.04, h * 0.22, w, h);
   };
   const ro = new ResizeObserver(() => {

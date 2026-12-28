@@ -12,6 +12,8 @@ export type Product = {
   season: string;
   notes: string[];
   pairs: string[];
+  /** Flavour profile, 1 to 5: how sweet, how deep/dark, how floral. */
+  profile: { sweet: number; depth: number; floral: number };
   sizes: { label: string; price: number }[];
 };
 
@@ -27,6 +29,7 @@ export const products: Product[] = [
     season: "Harvested March to May",
     notes: ["Floral", "Dark caramel", "Gently smoky"],
     pairs: ["Buffalo curd", "Warm hoppers", "Black tea"],
+    profile: { sweet: 3, depth: 4, floral: 4 },
     sizes: [
       { label: "250 g", price: 1900 },
       { label: "500 g", price: 3400 },
@@ -43,6 +46,7 @@ export const products: Product[] = [
     season: "Tapped all year",
     notes: ["Toffee", "Molasses", "Earthy"],
     pairs: ["Buffalo curd", "Pancakes", "Coffee"],
+    profile: { sweet: 4, depth: 5, floral: 1 },
     sizes: [
       { label: "350 ml", price: 1600 },
       { label: "750 ml", price: 2900 },
@@ -59,6 +63,7 @@ export const products: Product[] = [
     season: "Harvested twice a year",
     notes: ["Buttery", "Mild", "Light floral"],
     pairs: ["Toast and butter", "Yoghurt", "Green tea"],
+    profile: { sweet: 4, depth: 1, floral: 3 },
     sizes: [
       { label: "250 g", price: 1700 },
       { label: "500 g", price: 2900 },
@@ -75,6 +80,7 @@ export const products: Product[] = [
     season: "Made in small batches",
     notes: ["Warm spice", "Sweet", "Woody"],
     pairs: ["Porridge", "Milk tea", "Roasted pumpkin"],
+    profile: { sweet: 3, depth: 4, floral: 2 },
     sizes: [
       { label: "250 g", price: 2100 },
       { label: "500 g", price: 3700 },
@@ -91,6 +97,7 @@ export const products: Product[] = [
     season: "Limited, after each harvest",
     notes: ["Waxy", "Floral", "Chewy comb"],
     pairs: ["Cheese board", "Warm bread", "Fresh fruit"],
+    profile: { sweet: 3, depth: 3, floral: 4 },
     sizes: [{ label: "300 g", price: 4600 }],
   },
 ];

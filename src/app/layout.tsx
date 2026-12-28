@@ -22,7 +22,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: site.title, template: `%s · ${site.name}` },
   description: site.description,
-  openGraph: { title: site.title, description: site.description, images: ["/stills/wild-forest-honey.webp"] },
+  openGraph: { title: site.title, description: site.description, siteName: site.name, locale: "en_LK", type: "website" },
+  twitter: { card: "summary_large_image" },
   robots: { index: false },
 };
 

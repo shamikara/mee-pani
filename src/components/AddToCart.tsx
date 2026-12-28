@@ -44,6 +44,22 @@ export function ProductBuy({ p }: { p: Product }) {
             Add to basket · {lkr(price * qty)}
           </button>
         </div>
+        <div className="profile" aria-label="Flavour profile">
+          {([
+            ["Sweetness", p.profile.sweet],
+            ["Depth", p.profile.depth],
+            ["Floral", p.profile.floral],
+          ] as const).map(([label, v]) => (
+            <div key={label} className="profile-row">
+              <span>{label}</span>
+              <span className="profile-dots" role="img" aria-label={`${label}: ${v} out of 5`}>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <i key={n} className={n <= v ? "on" : ""} />
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
         <dl className="facts">
           <div>
             <dt>From</dt>

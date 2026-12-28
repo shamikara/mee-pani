@@ -20,11 +20,11 @@ export default function Story() {
           <Reveal className="page-head center">
             <p className="eyebrow">Our story</p>
             <h1>
-              Mee pani means
+              Mee pani,
               <br />
-              <em>bee water</em>
+              <em>the bees&apos; syrup</em>
             </h1>
-            <p className="lede">In Sinhala, honey is mee pani. It&apos;s an old word for an old food, and we try to make it the old way: from wild hives, by hand, with nothing added.</p>
+            <p className="lede">In Sinhala, honey is mee pani: <em>mee</em> for the bee, and <em>pani</em> for a thick sweet syrup, the same word as in kithul pani. It&apos;s an old word for an old food, and we try to make it the old way: from wild hives, by hand, with nothing added.</p>
           </Reveal>
         </div>
       </section>

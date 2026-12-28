@@ -385,6 +385,7 @@ p {
 }
 .hero .lede {
   color: rgba(246, 238, 220, 0.86);
+  max-width: 28rem;
 }
 .hero .link:hover {
   color: #f2c879;
@@ -1055,6 +1056,48 @@ p {
   margin: 14px 0 0;
 }
 
+/* basket: free-delivery bar, totals, concept checkout */
+.drawer-head { gap: 12px; }
+.drawer-head h2 { flex: 1; }
+.drawer-back { border: 0; background: none; font-size: 1.4rem; padding: 4px 8px 4px 0; line-height: 1; }
+.free-bar { padding: 16px 28px 14px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.free-bar p { margin: 0 0 10px; font-size: 0.9rem; color: var(--ink-2); }
+.free-bar p b { color: var(--ink); font-weight: 600; }
+.free-bar span { display: block; height: 4px; border-radius: 4px; background: var(--sand); overflow: hidden; }
+.free-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--amber), #e2a23a); transform-origin: left; transition: transform 0.6s var(--ease); }
+.free-bar.done p { color: #3f6b2c; font-weight: 600; }
+.drawer-sum { margin: 0 0 18px; display: grid; gap: 6px; }
+.drawer-sum div { display: flex; justify-content: space-between; font-size: 0.95rem; color: var(--ink-2); }
+.drawer-sum dt, .drawer-sum dd { margin: 0; }
+.drawer-sum .drawer-grand { color: var(--ink); font-size: 1.15rem; font-weight: 600; padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--line); }
+.drawer-form { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 0; }
+.drawer-scroll { flex: 1; overflow-y: auto; padding: 20px 28px; display: grid; gap: 14px; align-content: start; }
+.pay { border: 0; padding: 0; margin: 6px 0 0; display: grid; gap: 10px; }
+.pay legend { font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; margin-bottom: 10px; color: var(--ink-2); }
+.form .pay-opt { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s; }
+.form .pay-opt:has(input:checked) { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(200, 119, 15, 0.14); }
+.form .pay-opt input { width: auto; margin: 4px 0 0; accent-color: var(--amber); }
+.pay-opt span { display: grid; gap: 2px; }
+.pay-opt b { font-weight: 600; }
+.pay-opt small { color: var(--ink-2); font-size: 0.84rem; line-height: 1.4; }
+.drawer-done { padding: 36px 28px; display: grid; gap: 6px; align-content: start; }
+.drawer-done h3 { font-size: 1.9rem; margin: 4px 0 6px; }
+.drawer-done p { margin: 0 0 10px; color: var(--ink-2); }
+.done-mark { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #f2dfb6; color: var(--amber-d); margin-bottom: 14px; animation: done-pop 0.6s var(--ease) both; }
+.done-mark path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: done-tick 0.5s 0.25s var(--ease) forwards; }
+@keyframes done-pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes done-tick { to { stroke-dashoffset: 0; } }
+.concept-note { padding: 12px 14px; border-radius: 12px; background: var(--paper); border: 1px dashed var(--line); margin: 6px 0 18px !important; }
+@media (prefers-reduced-motion: reduce) { .done-mark, .done-mark path { animation: none; stroke-dashoffset: 0; } }
+
+/* flavour profile on product pages */
+.profile { display: grid; gap: 10px; margin: 26px 0 4px; padding: 18px 20px; border-radius: 16px; background: var(--paper); border: 1px solid var(--line); }
+.profile-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: 0.92rem; }
+.profile-row > span:first-child { color: var(--ink-2); }
+.profile-dots { display: flex; gap: 6px; }
+.profile-dots i { width: 22px; height: 6px; border-radius: 6px; background: var(--sand); }
+.profile-dots i.on { background: linear-gradient(90deg, var(--amber), #e2a23a); }
+
 /* footer */
 .footer {
   background: var(--ink);
@@ -1131,17 +1174,27 @@ p {
   text-decoration: none;
   backdrop-filter: blur(8px);
 }
+.concept {
+  transition: opacity 0.3s, transform 0.3s;
+}
+.concept.at-foot {
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+}
 @media (max-width: 760px) {
+  /* small, in the corner, so it doesn't sit on buttons and prices */
   .concept {
-    left: 50%;
-    bottom: 12px;
-    transform: translateX(-50%);
+    left: auto;
+    right: 10px;
+    bottom: 10px;
+    padding: 6px 11px;
+    font-size: 0.66rem;
     white-space: nowrap;
-    transition: opacity 0.3s, transform 0.3s;
   }
   .concept.at-top {
     opacity: 0;
-    transform: translate(-50%, 12px);
+    transform: translateY(12px);
     pointer-events: none;
   }
 }
